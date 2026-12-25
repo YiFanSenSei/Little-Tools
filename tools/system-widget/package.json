@@ -1,0 +1,16 @@
+{
+  "name": "little-tools-system-widget",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "查看处理器、内存、显卡、网速和近期用量曲线。",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "open": "node server.mjs --open",
+    "test": "node --test test/*.test.mjs"
+  }
+}

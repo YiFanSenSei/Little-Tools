@@ -8,6 +8,14 @@ release/
 screenshots/
 *.lnk
 *.log
+# Keep private drafts out of Git. Only the four released sheets belong to each role.
+/overlay/src/assets/pets/gpt/*
+/overlay/src/assets/pets/claude/*
+/overlay/src/assets/pets/gemini/*
+!/overlay/src/assets/pets/*/idle.png
+!/overlay/src/assets/pets/*/dance.png
+!/overlay/src/assets/pets/*/rest.png
+!/overlay/src/assets/pets/*/special.png
 .env
 .env.*
 !.env.example

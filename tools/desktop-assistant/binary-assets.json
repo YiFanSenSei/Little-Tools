@@ -1,5 +1,30 @@
 [
   {
+    "path": "docs/companions.png",
+    "sha256": "63216a046ca07bb8709a9ba816fc4be1ff297b577a62b4252229f2ab3c9c6b9d",
+    "bytes": 418379
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/dance.png",
+    "sha256": "4f4a063baf89690142eb7dda685dfce5898a9f45b9b2b19187184db9c6ff46b1",
+    "bytes": 3438983
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/idle.png",
+    "sha256": "5bc14a5f8c4406919b6086ab554b03762a0c223f3254343971fbdbb76bce2206",
+    "bytes": 2193227
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/rest.png",
+    "sha256": "1234d13d336e3409e6dd10e02d3ac984deb05922793ceb3e8c33011b067c950d",
+    "bytes": 2299259
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/special.png",
+    "sha256": "4c909116d123f6f06480f7ba6522955d8f8e6706f6fd70593df2e3520c1c2665",
+    "bytes": 2151488
+  },
+  {
     "path": "overlay/src/assets/pets/crab/idle.gif",
     "sha256": "45166d4bd475b3b7d3c722e7e74b61477a6b4a7615d57e858bfa18023ff01526",
     "bytes": 4165
@@ -43,6 +68,46 @@
     "path": "overlay/src/assets/pets/fox/with_ball.gif",
     "sha256": "369b9326fc88ee045315c835013c82bc53e7b55bdd4628c25a646869c2b93a7a",
     "bytes": 3143
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/dance.png",
+    "sha256": "9edaa20538d2b9bebce302ee0105eff082b9fc444a5f81c27166d2665d706e57",
+    "bytes": 3172172
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/idle.png",
+    "sha256": "31ab7bace4f386c98a43f1820110d4481c9c59fb1e3683cf01284e89f0fe06fd",
+    "bytes": 2418152
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/rest.png",
+    "sha256": "7126d4d071e55d8064f269ff10c56091c5bcd43bebfcaf87e7d755fd6fb85af1",
+    "bytes": 2508828
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/special.png",
+    "sha256": "69396d9f042e8099ed39f1f8ea47d6a52bfc4d0008e0ac4c63150482ba319507",
+    "bytes": 2782959
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/dance.png",
+    "sha256": "3cf1a0cc5396d1da69cd2be2ba7c2892dcea05d994d79949bf78e97c7d075834",
+    "bytes": 2572210
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/idle.png",
+    "sha256": "92645827756dff55f164e69a8010661e5fe7a4174433d420f21491660302bd00",
+    "bytes": 2783968
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/rest.png",
+    "sha256": "8ca6a149e2080674450ebce332b7a1f21a082e56591cd306f83c6d30bd3e1515",
+    "bytes": 2645616
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/special.png",
+    "sha256": "90fc27a0f3d2baa4b6ce0489bb37e89a834aa91320213a28a39c950e3b1c53fe",
+    "bytes": 2578471
   },
   {
     "path": "overlay/src/assets/pets/rubber-duck/idle.gif",

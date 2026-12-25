@@ -1,0 +1,19 @@
+{
+  "name": "little-tools-lan-drop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "临时生成手机扫码入口，在信任的局域网收发文件和文字。",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "open": "node server.mjs --open",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "qrcode-generator": "2.0.4"
+  }
+}

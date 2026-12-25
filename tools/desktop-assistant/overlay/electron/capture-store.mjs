@@ -17,6 +17,8 @@ function validateRecord(record, legacy = false) {
   if (!record || !validId(record.id) || !Number.isSafeInteger(record.bytes) || record.bytes < 0 ||
       !Number.isFinite(record.timestamp) || typeof record.title !== 'string' ||
       (legacy && typeof record.thumbnail !== 'string') ||
+      (record.folder!==undefined && typeof record.folder!=='string') ||
+      (record.tags!==undefined && (!Array.isArray(record.tags)||!record.tags.every(t=>typeof t==='string'))) ||
       (record.hash !== undefined && !/^[a-f0-9]{64}$/.test(record.hash))) throw invalidIndex()
   return record
 }
@@ -227,13 +229,13 @@ export class CaptureStore {
     return { images, thumbnails, indexes, total: images + thumbnails + indexes }
   }
 
-  recent() {
+  recent(limit=6) {
     const records = []
     let total = 0
     for (const record of this.records) {
       if (record.deletedAt) continue
       total++
-      if (records.length < 6) records.push({ ...record })
+      if (records.length < limit) records.push({ ...record })
     }
     return { records, total }
   }

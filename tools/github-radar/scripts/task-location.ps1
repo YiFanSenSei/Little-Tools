@@ -1,6 +1,16 @@
 # Keep task ownership tied to this checkout, even after moving or restoring data.
 function Get-RadarTaskLocation([string]$ProjectDir) {
-  $executable = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+  $executable = (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+  $parent = Split-Path -Parent $ProjectDir
+  if ((Split-Path -Leaf $ProjectDir) -eq 'github-radar' -and (Split-Path -Leaf $parent) -eq 'tools') {
+    $collection = Split-Path -Parent $parent
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } else { 'x64' }
+    $portable = Join-Path $collection ('.runtime\node-v24.24.0-win-' + $arch + '\node.exe')
+    if ((Test-Path -LiteralPath (Join-Path $collection 'tools.json')) -and (Test-Path -LiteralPath $portable -PathType Leaf)) {
+      if (!$executable -or [version](& $executable -p "process.versions.node") -lt [version]'22.21.0') { $executable = $portable }
+    }
+  }
+  if (!$executable) { throw 'Install Node.js 22.21+ or run the toolbox installer first.' }
   $hash = [System.Security.Cryptography.SHA256]::Create()
   try { $digest = $hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($ProjectDir)) }
   finally { $hash.Dispose() }

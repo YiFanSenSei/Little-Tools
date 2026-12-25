@@ -1,0 +1,16 @@
+{
+  "name": "little-tools-quick-launch",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "用热键呼出面板，搜索应用、文件或常用系统指令。",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "open": "node server.mjs --open",
+    "test": "node --test test/*.test.mjs"
+  }
+}

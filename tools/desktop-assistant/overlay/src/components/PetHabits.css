@@ -1,0 +1,153 @@
+.pet8-options {
+  margin-block: 9px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.pet8-options form,
+.pet8-choices {
+  display: flex;
+  gap: 5px;
+  margin-block: 6px;
+}
+.pet8-choices {
+  flex-wrap: wrap;
+}
+.pet8-options input:not([type='checkbox']),
+.pet8-options select {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #ccdedf;
+  border-radius: 8px;
+  background: #fff;
+  color: #174651;
+  font: inherit;
+  flex: 1;
+}
+.pet8-options select {
+  flex: 0 1 auto;
+}
+.pet8-options button {
+  font-size: 12px !important;
+  padding: 5px 8px !important;
+  background: #ecf5f7;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: #2b5967;
+}
+.pet8-options button[aria-pressed='true'] {
+  background: #d8efec;
+  border-color: #469e96;
+}
+.pet8-options button:disabled {
+  opacity: 0.55;
+}
+.pet8-options summary {
+  cursor: pointer;
+  color: #207e79;
+}
+.pet8-reply {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  background: #edf7f9;
+  padding: 10px;
+  border-radius: 10px;
+  margin-block: 6px;
+}
+.pet8-reply button {
+  margin-left: 8px;
+}
+.pet-pose {
+  position: relative;
+}
+.wear {
+  position: absolute;
+  top: 9%;
+  left: 22%;
+  line-height: 1;
+  font-size: 17vw;
+  transform: rotate(-16deg);
+  filter: drop-shadow(0 2px 1px #1234);
+  pointer-events: none;
+}
+.wear.cap,
+.wear.crown {
+  left: 39%;
+  top: 2%;
+  font-size: 21vw;
+  transform: rotate(4deg);
+}
+.wear.bow {
+  top: 60%;
+  left: 41%;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .has-motion.life-spin .pet-pose {
+    animation: pet8Spin 1.15s ease-in-out !important;
+  }
+  .has-motion.life-float .pet-pose {
+    animation: pet8Float 1.7s ease-in-out !important;
+  }
+  .has-motion.life-leap .pet-pose {
+    animation: pet8Leap 0.64s ease-in-out 2 !important;
+  }
+  .has-motion.life-twirl .pet-pose {
+    animation: pet8Star 0.65s ease-in-out 2 !important;
+  }
+  .has-motion.life-rub .pet-pose,
+  .has-motion.life-dance .pet-pose {
+    animation: pet8Sway 0.39s ease-in-out 3 !important;
+  }
+  .has-motion.life-hug .pet-pose {
+    animation: pet8Hug 1.24s ease-in-out !important;
+  }
+}
+@keyframes pet8Spin {
+  50% {
+    transform: rotateY(180deg) translateY(-5%);
+  }
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+@keyframes pet8Float {
+  50% {
+    transform: translateY(-9%) rotate(5deg);
+  }
+}
+@keyframes pet8Leap {
+  20% {
+    transform: scale(1.06, 0.9);
+  }
+  55% {
+    transform: translateY(-11%) scale(0.95, 1.04);
+  }
+  85% {
+    transform: scale(1.06, 0.91);
+  }
+}
+@keyframes pet8Star {
+  45% {
+    transform: rotate(9deg);
+    filter: drop-shadow(0 0 8px gold);
+  }
+  75% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes pet8Sway {
+  25% {
+    transform: rotate(-7deg);
+  }
+  75% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes pet8Hug {
+  40%,
+  75% {
+    transform: translateY(2%) scale(1.06) rotate(-4deg);
+  }
+}

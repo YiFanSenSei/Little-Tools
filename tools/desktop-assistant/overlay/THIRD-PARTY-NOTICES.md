@@ -1,4 +1,22 @@
-# 默认鲸鱼娘素材
+# 第三方组件与素材
+
+## GIF 编码器
+
+局部录屏使用 [gifenc](https://github.com/mattdesl/gifenc) 1.0.3。Copyright (c) 2017 Matt DesLauriers，按 MIT 许可使用，随应用附带 [完整授权文本](licenses/gifenc-MIT.txt)。
+
+## 角色形象
+
+### 白龙、秋菊与星猫
+
+三位 Q 版角色参考项目提供的角色设定图，用 OpenAI 图像生成工具制作，再按帧校准位置与播放时长。GPT 娘、Claude 娘与 Gemini 娘为非官方拟人形象。名称仅用于区分角色，与相关品牌没有官方合作或背书关系。
+
+- `src/assets/pets/gpt/` 为白龙，专属动作为展翼。
+- `src/assets/pets/claude/` 为秋菊，专属动作为翻书。
+- `src/assets/pets/gemini/` 为星猫，专属动作为捧星。
+
+每套含 `idle.png`、`dance.png`、`rest.png` 和 `special.png`，每张 12 帧。源码目录的 `docs/companions.png` 为这三套图集的应用预览。原始设定图和个人上传形象不随项目提供。
+
+图集与预览随本项目提供给用户运行和体验桌宠，代码的 MIT 许可不覆盖这些图片。项目未另行授予独立分发或商业使用许可。各文件的字节数与 SHA-256 见源码目录的 `binary-assets.json`。
 
 ## 0.6 内置角色动画
 
@@ -20,7 +38,7 @@
 
 来源：https://github.com/tonybaloney/vscode-pets 。小狐狸美术作者 Elthen；小黄鸭、小螃蟹美术作者 Marc Duiker。署名来源：https://github.com/tonybaloney/vscode-pets#credits 。上游 MIT 许可全文随附于 `licenses/vscode-pets-MIT.txt`。
 
-本目录仅发布新增源码和构建补丁；组装后的本地应用保留本素材说明。
+组装后的本地应用保留本素材说明。
 
 ## 经典静态形象
 

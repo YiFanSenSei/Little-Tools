@@ -5,7 +5,14 @@
     "path": "tools/github-radar",
     "runtime": "node",
     "defaultPort": 3210,
-    "commands": ["start", "scan", "doctor", "test", "privacy:check", "release"]
+    "commands": [
+      "start",
+      "scan",
+      "doctor",
+      "test",
+      "privacy:check",
+      "release"
+    ]
   },
   {
     "id": "desktop-assistant",
@@ -14,7 +21,17 @@
     "runtime": "electron",
     "defaultPort": 3220,
     "binaryAssets": "binary-assets.json",
-    "commands": ["setup", "start", "dev", "build", "pack", "test", "check:interaction", "check:storage", "privacy:check"]
+    "commands": [
+      "setup",
+      "start",
+      "dev",
+      "build",
+      "pack",
+      "test",
+      "check:interaction",
+      "check:storage",
+      "privacy:check"
+    ]
   },
   {
     "id": "toolbox",
@@ -22,6 +39,121 @@
     "path": "tools/toolbox",
     "runtime": "node",
     "defaultPort": 3200,
-    "commands": ["start", "open", "test"]
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
+  },
+  {
+    "id": "file-organizer",
+    "name": "文件整理",
+    "description": "按规则批量改名、分类下载目录，核对重复文件并撤销。",
+    "defaultPort": 3231,
+    "icon": "files",
+    "backup": [
+      "rules.json"
+    ],
+    "runtime": "utility",
+    "path": "tools/file-organizer",
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
+  },
+  {
+    "id": "image-studio",
+    "name": "图片工坊",
+    "description": "批量压缩、缩放、转格式，导出不含原始定位信息的新图。",
+    "defaultPort": 3232,
+    "icon": "image",
+    "backup": [],
+    "runtime": "utility",
+    "path": "tools/image-studio",
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
+  },
+  {
+    "id": "quick-launch",
+    "name": "快捷启动",
+    "description": "用热键呼出面板，搜索应用、文件或常用系统指令。",
+    "defaultPort": 3233,
+    "icon": "launcher",
+    "backup": [
+      "shortcuts.json"
+    ],
+    "runtime": "utility",
+    "path": "tools/quick-launch",
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
+  },
+  {
+    "id": "pdf-kit",
+    "name": "PDF 工具",
+    "description": "合并、拆分、调整页序、压缩或把多张图片转为 PDF。",
+    "defaultPort": 3234,
+    "icon": "pdf",
+    "backup": [],
+    "runtime": "utility",
+    "path": "tools/pdf-kit",
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
+  },
+  {
+    "id": "lan-drop",
+    "name": "局域网传输",
+    "description": "临时生成手机扫码入口，在信任的局域网收发文件和文字。",
+    "defaultPort": 3235,
+    "icon": "share",
+    "backup": [],
+    "runtime": "utility",
+    "path": "tools/lan-drop",
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
+  },
+  {
+    "id": "inspiration",
+    "name": "灵感收藏",
+    "description": "保存网页、图片与文字，按标签或内容找回零散灵感。",
+    "defaultPort": 3236,
+    "icon": "ideas",
+    "backup": [
+      "clips.json"
+    ],
+    "runtime": "utility",
+    "path": "tools/inspiration",
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
+  },
+  {
+    "id": "system-widget",
+    "name": "系统小组件",
+    "description": "查看处理器、内存、显卡、网速和近期用量曲线。",
+    "defaultPort": 3237,
+    "icon": "stats",
+    "backup": [],
+    "runtime": "utility",
+    "path": "tools/system-widget",
+    "commands": [
+      "start",
+      "open",
+      "test"
+    ]
   }
 ]

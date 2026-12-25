@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#103e33">
   <title>拾星 · GitHub Radar</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/lens.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -15,6 +16,7 @@
     <nav aria-label="主要功能">
       <button class="nav active" data-view="discover" aria-current="page"><span>◈</span>项目发现</button>
       <button class="nav" data-view="favorites"><span>☆</span>我的收藏<small id="favorites-count">0</small></button>
+      <button class="nav" data-view="trial"><span>▤</span>试用清单<small id="trial-count">0</small></button>
       <button class="nav" data-view="history"><span>◷</span>扫描记录</button>
       <button class="nav" data-view="settings"><span>⚙</span>偏好与计划</button>
     </nav>
@@ -68,6 +70,19 @@
         </select>
       </div>
       <div class="chips" id="categories" role="group" aria-label="项目分类"></div>
+      <div class="lens-controls">
+        <div class="lens-tools">
+          <select id="topic" aria-label="选择专题"><option value="">全部专题</option></select>
+          <button id="gems" aria-pressed="false" title="累计不超过 5000 星，本期新增至少 30 星且占总数 8% 以上">✧ 潜力项目</button>
+          <button id="unseen" aria-pressed="false">隐藏已读未变</button>
+          <button id="compare-open" disabled>对比 0 / 4</button><button id="compare-clear" hidden>清除对比</button>
+        </div>
+        <details><summary>按运行条件筛选 <span id="lens-count"></span></summary>
+          <div id="conditions" class="lens-tools"></div>
+          <p>多选时需要同时符合。只统计有明确依据的条件。点击核对可读取当前榜单的公开说明与最新正式发布，未知项目可另外查看。</p>
+          <div class="lens-tools"><button id="lens-batch">核对本期条件</button><label><input type="checkbox" id="lens-unknown"> 包含待确认</label><span id="lens-progress" role="status"></span></div>
+        </details>
+      </div>
       <div id="cards" class="cards"></div>
       <div id="report-note" class="report-note"></div>
     </section>
@@ -83,6 +98,12 @@
       <div id="favorites-status" role="status"></div>
       <div id="saved-cards" class="cards"></div>
     </section>
+    <section id="trial" class="view" hidden>
+      <div class="eyebrow">TRY & KEEP</div><h1>试用清单</h1>
+      <p>在任意项目卡片上选择试用状态。记录保存在本机，原始收藏和历史报告不受影响。</p>
+      <div class="lens-tools"><select id="trial-filter" aria-label="试用状态"></select><input id="trial-search" type="search" placeholder="搜索清单" aria-label="搜索清单"></div>
+      <div id="trial-list"></div>
+    </section>
     <section id="history" class="view" hidden>
       <div class="eyebrow">SCAN HISTORY</div><h1>扫描记录</h1>
       <p class="muted">最近 100 次成功扫描。每份报告与此前最近一次相同周期的榜单比较。</p>
@@ -96,6 +117,13 @@
         <label for="interests">兴趣关键词</label>
         <input id="interests" placeholder="AI, developer, productivity">
         <small>用逗号分隔，最多 15 个，每个不超过 40 字。保存后立即更新推荐顺序。</small>
+        <hr><h2>专题与推荐</h2>
+        <label for="topics">每行一个专题，同行关键词用逗号分隔，匹配任一即可。</label>
+        <textarea id="topics" rows="4" maxlength="1050" placeholder="CAD,AutoCAD,DXF"></textarea>
+        <small>最多 10 个专题，每行不超过 100 字。在本地筛选已有榜单，不把个人主题发往 GitHub。</small>
+        <label class="toggle-row"><input type="checkbox" id="suppress-seen">精选略过以前看过且无明显变化的项目</label>
+        <label class="toggle-row"><input type="checkbox" id="auto-evaluate">成功扫描周榜后，额外核对精选项目的条件</label>
+        <small>启用后每期最多核对 5 项，可能消耗 GitHub 匿名访问额度。访问失败不会阻塞榜单。</small>
         <hr><h2>每周自动扫描</h2>
         <label class="toggle-row"><input type="checkbox" id="weekly-enabled">启用每周扫描（北京时间）</label>
         <div class="schedule-fields">
@@ -125,6 +153,10 @@
     </section>
     <footer><span>✳ 拾星 GITHUB RADAR</span><span>数据来自 GitHub · 时间均为北京时间</span></footer>
   </main>
+  <dialog id="evaluation" aria-labelledby="evaluation-title">
+    <div class="guide-header"><strong id="evaluation-title">使用条件评估</strong><button id="evaluation-close" aria-label="关闭评估">关闭 ×</button></div>
+    <div id="evaluation-body" aria-live="polite"></div>
+  </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <div class="guide-header"><strong id="guide-title">项目教程</strong><button id="guide-close" aria-label="关闭教程">关闭 ×</button></div>
     <div id="guide-body" aria-live="polite"></div>

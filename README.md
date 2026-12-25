@@ -1,87 +1,76 @@
 # Little Tools
 
-独立、实用的小工具集合。每个工具单独运行、单独配置，不共享运行数据和依赖。
+Windows 本机工具合集。桌面助手内可直接使用八个小工具，独立工具箱负责安装、备份和管理。每个工具有自己的端口、数据目录和配置。GitHub 扫榜、桌宠和日常文件处理可以分开使用。
 
-Windows 用户可以直接双击 **工具箱.cmd**。浏览器打开后可以启动工具、调整偏好、检查环境、更新源码和备份本机数据。先安装 [Node.js](https://nodejs.org/) 22.21 或更高版本。桌面助手首次组装另需 Git 和网络。
+## 第一次使用
+
+1. 下载源码 ZIP 后**完整解压**，或从 Git 克隆。进入包含 `tools.json` 的目录。
+2. 推荐双击 **安装工具箱.cmd**。安装程序优先使用已有的 Node.js 22.21+ 和 npm。缺少时会下载并核验 64 位 Windows 版 Node.js 24.24.0，放入本项目 `.runtime/`，不改系统 PATH。还会准备独立窗口、PDF 与局域网二维码依赖，并尝试创建桌面快捷方式。Git 仅在你选择同意时通过 winget 安装。
+3. 日常双击 **工具箱.cmd**。也可以直接从这一步开始，按需安装组件。没有独立窗口时会尝试用系统浏览器打开。输入工具名或用途搜索，然后点对应卡片。结束时可逐项退出，退出工具箱会保留单独运行的工具。
+
+首次准备需要网络。桌面助手还需 Git 并在本机组装，首次安装请耐心等待。程序不会主动注册系统定时任务、开启局域网传输或连接模型。
+
+## 桌面助手的三位新伙伴
+
+![GPT 娘白龙展翼、Claude 娘秋菊翻书、Gemini 娘星猫捧星](tools/desktop-assistant/docs/companions.png)
+
+启动「桌面助手」，右键桌宠 → **宠物设置**，在第一排选角色。每位有 48 帧动画，点「展翼」「翻书」或「捧星」可重播专属动作。三套图集随源码提供，首次启动仍为鲸鱼娘。详见[桌宠和截图指南](tools/desktop-assistant/README.md)。
 
 ## 工具目录
 
-| 工具 | 功能 | 环境 | 默认端口 |
-| --- | --- | --- | --- |
-| [工具箱](tools/toolbox/README.md) | 统一入口、环境检查、设置、更新、备份校验 | Node.js 22.21+ | 3200 |
-| [拾星 · GitHub Radar](tools/github-radar/README.md) | 每周扫描 GitHub Trending、中文教程、个性化周报、收藏追踪和自动补全 | Node.js 22.21+；系统任务助手支持 Windows | 3210 |
-| [桌面助手](tools/desktop-assistant/README.md) | 连续截图、贴图、标注、拼接、本地 OCR 和互动桌宠 | Windows 10/11、Git、Node.js 22.21+；首次启动自动组装 | 3220（仅开发模式） |
+| 工具 | 可以做什么 | 本机端口 |
+| --- | --- | --- |
+| [工具箱](tools/toolbox/README.md) | 组件安装、独立窗口、用量、更新、备份及恢复 | 3200 |
+| [拾星 · GitHub Radar](tools/github-radar/README.md) | 扫榜、使用条件核对、项目对比、试用清单、专题与周报 | 3210 |
+| [桌面助手](tools/desktop-assistant/README.md) | 互动桌宠、选图篮、OCR、连续复制、拼接、贴图与选区录屏 | 3220 仅开发时 |
+| [文件整理](tools/file-organizer/README.md) | 按规则批量改名、分类下载目录，核对重复文件并撤销 | 3231 |
+| [图片工坊](tools/image-studio/README.md) | 批量压缩、缩放、转格式，导出不含原始定位信息的新图 | 3232 |
+| [快捷启动](tools/quick-launch/README.md) | 用热键呼出面板，搜索应用、文件或常用系统指令 | 3233 |
+| [PDF 工具](tools/pdf-kit/README.md) | 合并、拆分、调整页序、压缩或把多张图片转为 PDF | 3234 |
+| [局域网传输](tools/lan-drop/README.md) | 临时生成手机扫码入口，在信任的局域网收发文件和文字 | 3235 |
+| [灵感收藏](tools/inspiration/README.md) | 保存网页、图片与文字，按标签或内容找回零散灵感 | 3236 |
+| [系统小组件](tools/system-widget/README.md) | 查看处理器、内存、显卡、网速和近期用量曲线 | 3237 |
 
-## 快速开始
+### 在桌面助手内使用工具
 
-使用源码 ZIP 时，完整解压后进入包含 `tools.json` 的目录。Windows 可直接在相应工具目录双击 `启动.cmd`。拾星需要 Node.js，桌面助手首次组装还需要 Git 和网络。升级前请退出旧版，保留原来的个人数据目录。
+右键桌宠或打开桌面助手，选择「系统工具」。首次点小工具时，核对并信任包含 `tools.json` 的完整合集根目录。工具按需启动，无需先开工具箱控制台。点「返回」或按 Alt + ← 保留页面，退出助手前先导出结果。快捷启动的全局热键和系统小组件的置顶功能需要从页面顶部另开独立窗口。详见[桌面助手使用指南](tools/desktop-assistant/README.md)。
 
-如果使用 Git，可在终端运行下面的命令。
+### 三条常用操作
+
+- **收集一组截图**。打开桌面助手并启用收集，连续按 Win + Shift + S 截取。双击桌宠打开助手，使用「选图篮」排序，连续复制或拼接。图片来自剪贴板，开启后复制的普通图片也可能被收录。处理私密内容前先点「隐私暂停」。
+- **挑选值得试的项目**。打开拾星，扫描周榜，点「核对本期条件」，按 Windows、本地运行等条件筛选，选 2 到 4 项比较。要在关闭页面后仍能定时扫描，请单独运行 `tools/github-radar/安装每周任务.cmd`。默认为周一北京时间 09:00，详见拾星说明。
+- **连接桌宠**。从宠物设置手动选择这个仓库根目录，即可查看已有周报、系统摘要或打开已安装的工具。仅连接可信目录。不连接也可以使用截图和桌宠。
+
+## 命令行与测试
+
+安装了 Node.js 22.21+ 和 npm 的用户可直接使用以下命令。根目录 `npm start` 仍然启动拾星。
 
 ```sh
 git clone https://github.com/YiFanSenSei/Little-Tools.git
 cd Little-Tools
-npm start
+npm run toolbox
 ```
 
-打开 <http://127.0.0.1:3210>。拾星不需要 `npm install`。
-
-桌面助手：进入 `tools/desktop-assistant` 双击 `启动.cmd`，首次安装会获取固定版本的基础程序和依赖。它独立运行，不影响拾星。功能、素材来源及组装方式见 [桌面助手说明](tools/desktop-assistant/README.md)。
-
-Windows 也可以进入 `tools/github-radar`，双击 `启动.cmd`。安装每周扫描请在该工具目录双击 `安装每周任务.cmd`。初次使用需要网络，Windows 会自动使用当前用户已启用的系统 HTTP 代理。
-
-在仓库根目录可以单独运行下列命令。
-
 ```sh
-npm run toolbox
 npm run list
+npm run prepare:tools
+npm run tool -- image-studio open
 npm run tool -- github-radar doctor
 npm run tool -- github-radar scan
+npm test
+npm run check:utilities
 npm run tool -- desktop-assistant test
 npm run tool -- desktop-assistant check:interaction
 npm run tool -- desktop-assistant check:storage
-npm test
-npm run privacy:check
 ```
 
-也可以直接进入某个工具目录，按该工具 README 操作；根目录没有 `.env`、共享 `data/` 或统一依赖安装流程。
+`npm test` 覆盖发布脚本、工具箱、七个小工具和拾星。文件移动测试需要支持硬链接的目录。Windows 先执行 `npm run prepare:tools` 再运行 `npm run check:utilities`，使用隐藏窗口、模拟内容与本机回环验证页面和导出。桌面助手测试会独立组装固定上游版本。详见[测试与升级](docs/UPGRADE.md)。
 
-## 验证与生成源码包
+## 数据和发布
 
-在根目录运行 `npm test` 会执行仓库打包、工具箱和拾星测试。桌面助手的测试及交互检查用上面两条带 `desktop-assistant` 的命令单独运行。
+- 首次安装之外，图片和 PDF 仅在本机处理。局域网收发需要手动开启，采用**明文 HTTP**。请勿在公共网络或传输敏感资料时使用。
+- 升级前备份个人数据。切换到新目录后重新核对数据目录和计划任务，避免同时运行两份。备份支持独立口令，恢复副本和写回前的原数据副本仍是明文，妥善保管。
+- 在根目录执行 `npm run privacy:check`，再执行 `npm run release`，生成 `release/Little-Tools-source-<摘要前12位>.zip` 和同名 `.sha256`。用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 核对摘要。可用 `npm run tool -- github-radar release` 单独导出拾星。发布命令仅在本机写入文件。
+- 公开包仅包含审核清单内的源码、补丁、说明及获准素材。不要直接压缩工作目录。项目自有代码使用 [MIT](LICENSE)，第三方内容沿用各自许可。动态鲸鱼娘为非商业素材，经典图片及完整上游源码不随合集再分发。阅读[桌面助手授权说明](tools/desktop-assistant/LICENSE.md)。
 
-- `npm run privacy:check` 检查发布清单、常见敏感信息、素材校验值和端口冲突。在 Git 仓库内也会拦截已跟踪或未忽略的清单外文件。
-- `npm run release` 完成同样的检查后，在根目录 `release/` 生成 `Little-Tools-source-<摘要前12位>.zip` 及同名 `.sha256` 文件。文件内容相同时，重复运行复用已有包。命令只写入本机，不会上传。
-- `npm run tool -- github-radar release` 可单独导出拾星。
-
-源码包仅包含清单中的源码、补丁、说明和已核验的公开素材。桌面助手需要在本机组装，具体限制见[桌面助手授权说明](tools/desktop-assistant/LICENSE.md)。不要直接压缩使用中的项目文件夹。
-
-核对下载文件时，在 ZIP 所在目录用 PowerShell 执行 `Get-FileHash -Algorithm SHA256 -LiteralPath '实际文件名.zip'`，并与对应 `.sha256` 中的完整值比较。
-
-## 仓库结构
-
-```text
-tools/
-  toolbox/            统一入口、环境检查和本机备份
-  github-radar/
-    package.json      独立依赖和启动命令
-    .env.example      空密钥配置示例
-    lib/ web/ test/   源码与测试
-    data/             本机运行数据，不提交
-    release/          本机发布产物，不提交
-  desktop-assistant/
-    overlay/          功能改动和已核验素材
-    patches/          基础程序的增量补丁
-    .runtime/         本机组装和构建产物，不提交
-release/              工具合集源码包和校验值，不提交
-tools.json            工具注册表，含目录和默认端口
-scripts/              仓库导航、隐私检查和源码打包
-docs/STRUCTURE.md     新增工具约定
-.github/workflows/    按工具命名的 CI
-```
-
-## 新增工具
-
-使用 `tools/<英文短名>/`，独立维护配置、数据、依赖和测试。注册到 `tools.json`，分配未使用的默认端口，并更新首页目录。具体见 [结构约定](docs/STRUCTURE.md)。不需要为了添加小工具改动其他工具。
-
-本仓库不保存 token、代理地址、个人偏好、运行日志或实际使用截图。上传前执行隐私检查并人工复核 Git 提交身份；详见 [安全说明](SECURITY.md)。自有代码采用 [MIT 许可证](LICENSE)；第三方代码及素材保留各自授权范围，桌面助手的例外见 [授权说明](tools/desktop-assistant/LICENSE.md)。
+增加工具时请参考[结构与注册方法](docs/STRUCTURE.md)、[贡献说明](CONTRIBUTING.md)和[隐私说明](SECURITY.md)。

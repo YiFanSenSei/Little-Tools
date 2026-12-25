@@ -9,11 +9,12 @@ app.setPath('userData',join(output,'profile'))
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required')
 app.whenReady().then(async()=>{
-  const {createPetLife,reactPet}=await import(require('node:url').pathToFileURL(join(__dirname,'../electron/pet-life.mjs')).href)
+  const {createPetLife,reactPet,previewPet}=await import(require('node:url').pathToFileURL(join(__dirname,'../electron/pet-life.mjs')).href)
   let clock=10000
   const windows=[]
   let toggles=0,moved=false,configured=0,exitCode=0
-  const state={size:110,motion:true,sound:false,clickSound:true,autoLaunch:false,unread:0,enabled:true,problem:'',phase:'idle',serial:0,mirrored:false,panelMode:'settings',bubble:'',hidden:false,version,skinKey:'builtin:shenshen',autonomy:true,life:createPetLife({},1000)}
+  const {habits,growth}=await import('../electron/companion.mjs')
+  const state={habits:habits(),growth:growth(null,createPetLife()),size:110,motion:true,sound:false,clickSound:true,autoLaunch:false,unread:0,enabled:true,problem:'',phase:'idle',serial:0,mirrored:false,panelMode:'settings',bubble:'',hidden:false,version,skinKey:'builtin:shenshen',autonomy:true,life:createPetLife({},1000)}
   const create=async(view,width,height)=>{
     const win=new BrowserWindow({width,height,show:false,frame:false,transparent:true,webPreferences:{preload:join(__dirname,'../dist-electron/preload.js'),contextIsolation:true,sandbox:true,backgroundThrottling:false}})
     windows.push(win)
@@ -23,7 +24,8 @@ app.whenReady().then(async()=>{
   }
   try{
     ipcMain.handle('pet-interact',(_e,action)=>{clock+=1000;reactPet(state.life,action,clock);for(const win of windows)win.webContents.send('pet-state',state);return state})
-    ipcMain.handle('pet-preset-select',(_e,id)=>{state.skinKey='builtin:'+id;state.motion=true;for(const win of windows)win.webContents.send('pet-state',state);return state})
+    ipcMain.handle('pet-preset-select',(_e,id)=>{state.skinKey='builtin:'+id;previewPet(state.life,['gpt','claude','gemini'].includes(id),state.motion,clock);for(const win of windows)win.webContents.send('pet-state',state);return state})
+    ipcMain.handle('basket',()=>({ids:[],cursor:0,active:false,working:false,message:''}))
     ipcMain.handle('pet-get',()=>state)
     ipcMain.handle('pet-skin-get',()=>null)
     ipcMain.handle('pet-toggle',()=>{toggles++})
@@ -94,12 +96,60 @@ app.whenReady().then(async()=>{
 
     await panel.webContents.executeJavaScript(`Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('点击互动音效')).querySelector('input').click()`)
     await wait(100);assert.equal(configured,1);assert.equal(state.clickSound,true)
+    const roles = await panel.webContents.executeJavaScript('Array.from(document.querySelectorAll(".pet-gallery button:has(.portrait) strong"), n=>n.textContent)')
+    assert.deepEqual(roles, ['GPT 娘 · 白龙', 'Claude 娘 · 秋菊', 'Gemini 娘 · 星猫'])
+    {
+      const read = code=>pet.webContents.executeJavaScript(code)
+      const notify = () => { for (const w of windows) w.webContents.send('pet-state', state) }
+      const frame = () => read('(()=>{const c=document.querySelector(".portrait canvas");if(!c)return {};const p=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let n=0,a=0,b=0;for(let i=3;i<p.length;i+=4){if(p[i]>90)n++;a+=p[i];b=(Math.imul(31,b)+p[i])|0}return {number:Number(c.dataset.frame),visible:n,hash:b,clip:c.parentElement.dataset.clip}})()')
+      const until = async (fn, ms=2300) => {
+        const end=Date.now()+ms
+        while (Date.now()<end) { const v=await frame(); if(fn(v))return v;await wait(25) }
+        throw Error('Required animation frame not seen: '+ JSON.stringify(await frame()))
+      }
+      for (const [pos,label] of roles.entries()) {
+        await panel.webContents.executeJavaScript('Array.from(document.querySelectorAll(".pet-gallery button")).find(b=>b.textContent.includes('+JSON.stringify(label)+')).click()')
+        await until(f=>f.clip==='signature' && f.number>=44 && f.number<=47)
+        assert.ok(await panel.webContents.executeJavaScript('document.querySelector(".pet-gallery button.selected strong").textContent==='+JSON.stringify(label)))
+        state.life.action='idle'
+        state.life.serial++
+        state.mirrored=pos===2
+        notify()
+        const before=await until(f=>f.clip==='idle' && f.visible>10000)
+        const snap=state.life.serial
+        await read('document.querySelector(".whale-hit").dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:15,clientY:60}))')
+        await until(f=>f.number===36)
+        assert.equal(state.life.serial,snap)
+        await panel.webContents.executeJavaScript('document.querySelector(".pet-signature").click()')
+        await until(f=>f.number===44)
+        const after=await until(f=>f.number===46)
+        assert.ok(after.visible>15000)
+        assert.notEqual(before.hash,after.hash)
+        state.walking=1;notify()
+        await until(f=>f.clip==='walk' && f.number>=40 && f.number<=43)
+        state.walking=0
+        state.life.sleeping=true;notify()
+        await until(f=>f.number===26 && f.visible>10000)
+        state.motion=false;notify()
+        await until(f=>f.number===0&&f.clip==='still')
+        state.life.sleeping=false
+        state.mirrored=false
+        state.motion=true
+        notify()
+      }
+    }
     for(const [name,id] of [['小狐狸','fox'],['小黄鸭','duck'],['小螃蟹','crab'],['经典鲸鱼娘头像','classic'],['鲸鱼娘 · 深深','shenshen']]){
       await panel.webContents.executeJavaScript('Array.from(document.querySelectorAll(".pet-gallery button")).find(b=>b.textContent.includes('+JSON.stringify(name)+')).click()');await wait(150)
       assert.equal(state.skinKey,'builtin:'+id)
       assert.equal(await panel.webContents.executeJavaScript('document.querySelector(".pet-gallery .selected").getAttribute("aria-pressed")'),'true')
       if(id!=='classic')assert.equal(await pet.webContents.executeJavaScript('document.querySelector(".pet-real-art").dataset.preset'),id)
     }
-    console.log(JSON.stringify({passed:true,hoverDoesNotInteract:true,directionalGaze:true,frameChange,presetChoices:5,click,dragDoesNotClick:true,mutedClickSilent:true,motionOffRespected:true,settingsToggleWorks:true,singleClickPets:true,doubleClickOpens:true,feedingWorks:true,sleepDoesNotPauseCollection:true}))
+    await pet.webContents.executeJavaScript('window.testPointer();setTimeout(window.testPointer,60);setTimeout(window.testPointer,120)');await wait(410)
+    assert.equal(toggles,1);assert.equal(state.life.action,'dance')
+    await pet.webContents.executeJavaScript("document.querySelector('.whale-hit').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:1}))")
+    await wait(670)
+    await pet.webContents.executeJavaScript("document.querySelector('.whale-hit').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,pointerId:1}))")
+    await wait(90);assert.equal(state.life.action,'hug')
+    console.log(JSON.stringify({passed:true,tripleClick:true,longPress:true,hoverDoesNotInteract:true,directionalGaze:true,frameChange,presetChoices:5+roles.length,portraits:roles.length,click,dragDoesNotClick:true,mutedClickSilent:true,motionOffRespected:true,settingsToggleWorks:true,singleClickPets:true,doubleClickOpens:true,feedingWorks:true,sleepDoesNotPauseCollection:true}))
   }catch(error){console.error(error);exitCode=1}finally{for(const win of windows)win.destroy();app.exit(exitCode)}
 })

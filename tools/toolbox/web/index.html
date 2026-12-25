@@ -1,44 +1,115 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#133e35">
-  <title>Little Tools · 本地工具箱</title>
-  <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" type="module"></script>
-</head>
-<body>
-  <header><div class="wrap"><strong><i>✳</i> Little Tools</strong><span>● 仅在本机运行</span></div></header>
-  <main class="wrap">
-    <section class="heading">
-      <div><p class="eyebrow">MY WORKSPACE</p><h1>我的工具箱</h1>
-        <p>每个工具单独运行，数据保存在各自的本机目录。</p></div>
-      <button id="refresh">刷新状态</button>
-    </section>
-    <div id="tools" aria-live="polite"></div>
-    <div id="notice" role="status">正在读取本机环境…</div>
-    <div class="bottom">
-      <section>
-        <h2>运行环境</h2>
-        <div id="environment"></div>
-        <p class="muted">拾星不需要安装依赖。桌面助手首次组装需要 Windows、Git、npm 和网络。</p>
-      </section>
-      <section>
-        <h2>更新与备份</h2>
-        <p id="repository"></p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#133e35" />
+    <title>Little Tools · 本地工具箱</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <strong><i>✳</i> Little Tools</strong><span>● 仅在本机运行</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="heading">
+        <div>
+          <p class="eyebrow">MY WORKSPACE</p>
+          <h1>我的工具箱</h1>
+          <p>每个工具单独运行，数据保存在各自的本机目录。</p>
+        </div>
         <div class="actions">
-          <button id="check" data-run="check">检查源码更新</button><button class="primary" id="apply" data-run="update" hidden>快进更新</button>
-          <a href="https://github.com/YiFanSenSei/Little-Tools" target="_blank" rel="noreferrer">项目主页 ↗</a>
-          <a id="download" href="https://github.com/YiFanSenSei/Little-Tools/archive/refs/heads/main.zip" target="_blank" rel="noreferrer" hidden>下载源码 ZIP ↗</a>
-        </div>
-        <div class="backups">
-          <h3>本机备份</h3><p>备份可能包含截图和文字历史。应用配置密钥及错误日志不纳入备份。请妥善保管本机明文副本。</p>
-          <button data-run="folder">打开备份目录</button>
-          <div id="snapshots"></div>
+          <button data-run="window" id="native">打开独立窗口</button><button id="refresh">刷新状态</button
+          ><button id="quit">退出工具箱</button>
         </div>
       </section>
-    </div>
-    <footer>Little Tools <span>工具箱 1.0 · 关闭此页面不会关闭已启动的工具</span></footer>
-  </main>
-</body></html>
+      <div class="bar">
+        <input type="search" id="query" placeholder="搜索工具、用途…" aria-label="搜索工具" /><label
+          ><input type="checkbox" id="browser" />优先用浏览器打开</label
+        ><button id="meter">资源用量</button>
+      </div>
+      <section id="monitor" hidden>
+        <div id="stats"></div>
+        <small
+          >CPU 以单个逻辑核为
+          100%，常驻内存按进程统计。磁盘用量包含各工具本地数据，不含依赖与备份。独立窗口进程单独运行，未计入服务用量。每
+          5 秒采样，磁盘每分钟刷新。</small
+        >
+      </section>
+      <div id="tools" aria-live="polite"></div>
+      <div id="notice" role="status">正在读取本机环境…</div>
+      <div class="bottom">
+        <section>
+          <h2>运行环境</h2>
+          <div id="environment"></div>
+          <p class="muted">拾星不需要安装依赖。桌面助手首次组装需要 Windows、Git、npm 和网络。</p>
+        </section>
+        <section>
+          <h2>更新与备份</h2>
+          <p id="repository"></p>
+          <div class="actions">
+            <button id="check" data-run="check">检查源码更新</button
+            ><button class="primary" id="apply" data-run="update" hidden>快进更新</button>
+            <a href="https://github.com/YiFanSenSei/Little-Tools" target="_blank" rel="noreferrer"
+              >项目主页 ↗</a
+            >
+            <a
+              id="download"
+              href="https://github.com/YiFanSenSei/Little-Tools/archive/refs/heads/main.zip"
+              target="_blank"
+              rel="noreferrer"
+              hidden
+              >下载源码 ZIP ↗</a
+            >
+          </div>
+          <div class="backups">
+            <h3>本机备份</h3>
+            <p>
+              备份可能包含截图和文字历史。应用配置密钥及错误日志不纳入备份。支持设置独立口令加密。丢失口令时无法解密。
+            </p>
+            <button data-run="folder">打开备份目录</button>
+            <div id="snapshots"></div>
+          </div>
+        </section>
+      </div>
+      <footer>Little Tools <span>工具箱 1.1 · 关闭此页面不会关闭已启动的工具</span></footer>
+    </main>
+    <dialog id="wizard" aria-labelledby="wizard-title">
+      <h2 id="wizard-title">本机备份</h2>
+      <p id="wizard-info"></p>
+      <form id="wizard-form">
+        <label id="locked"><input type="checkbox" id="encrypt" /> 使用口令加密备份</label>
+        <label class="field" id="password-line"
+          >口令<input
+            id="password"
+            type="password"
+            autocomplete="new-password"
+            maxlength="160"
+            placeholder="最少 10 位，应妥善保管"
+        /></label>
+        <label class="field" id="repeat-line"
+          >确认口令<input id="repeat" type="password" autocomplete="new-password" maxlength="160"
+        /></label>
+        <div id="preview"></div>
+        <div id="choices" hidden>
+          <label class="field">恢复范围<select id="range"></select></label>
+          <label class="field"
+            >恢复位置<select id="mode">
+              <option value="copy">备份目录中的独立副本</option>
+              <option id="apply-data" value="apply">写回工具数据目录</option>
+            </select></label
+          >
+          <p id="restore-help"></p>
+        </div>
+        <p role="alert" class="error" id="wizard-error"></p>
+        <div class="actions">
+          <button type="button" id="cancel">取消</button
+          ><button type="submit" class="primary" id="proceed">继续</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -20,6 +20,10 @@ app.whenReady().then(async () => {
   let exported = [], copied = '', requests = 0
   try {
     await mkdir(output, { recursive: true })
+    const {makeBasket}=await import('../electron/library-kit.mjs')
+    const basket=makeBasket({records:()=>state.records,notify(){},shortcut:()=>false,copy:async()=>{}})
+    ipcMain.handle('basket',(_e,action,ids)=>action==='set'?basket.set(ids):basket.state())
+    ipcMain.handle('text-index',(_e,action)=>action==='search'?[]:{running:false,total:0,done:0,failed:0,count:0,message:''})
     ipcMain.handle('main-target-get', () => ({ nonce: 0, filter: 'all' }))
     ipcMain.handle('pet-seen', () => {})
     ipcMain.handle('captures-get', () => { requests++; return state })

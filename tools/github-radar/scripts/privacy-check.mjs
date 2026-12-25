@@ -5,7 +5,7 @@ import path from 'node:path';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 const privateFolder = /^(?:data|release|node_modules|screenshots|captures|pet-skins|\.git|\.codex|\.agents|\.aws|\.runtime|dist|dist-electron|build-output)$/i;
-const privateName = /^(?:preview\.png|history\.json|favorites\.json|settings\.json|(?:guides|ignored|tracking|metadata-cache|api-limit|latest|degraded|hotkey-config|index(?:\.backup)?)\.jsonl?|schedule-state\.json|windows-task\.json|clipboard-history\.json|pet-config\.json|report-\d+-\d+\.json)$|\.(?:log|pem|key|p12|pfx|zip|tgz|lnk|exe|asar|tmp)$/i;
+const privateName = /^(?:preview\.png|history\.json|favorites\.json|settings\.json|(?:guides|ignored|tracking|reading|evidence|clips|shortcuts|rules|last-plan|vault|pet-bridge|search-text|metadata-cache|api-limit|latest|degraded|hotkey-config|index(?:\.backup)?)\.jsonl?|schedule-state\.json|windows-task\.json|clipboard-history\.json|pet-config\.json|report-\d+-\d+\.json)$|\.(?:log|pem|key|p12|pfx|zip|tgz|lnk|exe|asar|tmp)$/i;
 
 // Check names as both Windows and POSIX paths so a package produced on one
 // platform cannot become ambiguous when extracted on the other.

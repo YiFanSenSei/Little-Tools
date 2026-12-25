@@ -1,11 +1,24 @@
 import {useEffect,useRef,useState} from 'react'
-import {animationFor,PET_PRESETS,presetId} from '../../electron/pet-presets.mjs'
+import { Portrait } from './Portrait'
+import { sheets, gestureNames } from './portrait-motion.mjs'
+import {animationFor,PET_PRESETS as ALL_PRESETS,presetId as identify} from '../../electron/pet-presets.mjs'
 import classic from '../assets/whale-girl.png'
 const files=import.meta.glob('../assets/pets/**/*.{webm,gif,png}',{eager:true,query:'?url',import:'default'}) as Record<string,string>
 const asset=(folder:string,name:string)=>files['../assets/pets/'+folder+'/'+name]
-export {PET_PRESETS,presetId}
+// Only advertise roles with a complete set of local animation sheets.
+export const PET_PRESETS = ALL_PRESETS.filter(p =>
+  p.kind !== 'portrait' || sheets.every(name => asset(p.folder, name + '.png'))
+)
+export function presetId(key?: string | null) {
+  const id = identify(key)
+  return id && !PET_PRESETS.some(p => p.id === id) ? 'shenshen' : id
+}
+export function isPortrait(key?: string | null) {
+  const id = presetId(key)
+  return PET_PRESETS.some(p => p.id === id && p.kind === 'portrait')
+}
 
-export interface ArtView {gaze?:number;held?:boolean;action?:string;serial?:number;phase?:string;sleeping?:boolean;motion?:boolean}
+export interface ArtView {walking?:number;gaze?:number;held?:boolean;action?:string;serial?:number;phase?:string;sleeping?:boolean;motion?:boolean}
 export function PetArtwork({skinKey,customSrc,view={},preview=false}:{skinKey?:string;customSrc?:string;view?:ArtView;preview?:boolean}){
   const id=presetId(skinKey),preset=PET_PRESETS.find(p=>p.id===id),video=useRef<HTMLVideoElement|null>(null)
   const [done,setDone]=useState(''),[failed,setFailed]=useState('')
@@ -33,6 +46,8 @@ export function PetArtwork({skinKey,customSrc,view={},preview=false}:{skinKey?:s
     element.addEventListener('timeupdate',follow)
     return ()=>{clearTimeout(timer);element.removeEventListener('timeupdate',follow)}
   },[id,name,view.gaze,view.motion,preview,token])
+  if (preset?.kind === 'portrait')
+    return <Portrait key={preset.id} id={preset.id} name={preset.name} preview={preview} view={view} asset={asset} />
   if(preset?.kind==='video')return <div className="pet-real-art" data-preset={id} data-clip={name}>
     {preview||failed===token?<img className="pet-video-poster" src={asset(preset.folder,'poster.png')||classic} alt={preset.name}/>:<video ref={video} key={source+token} className="pet-webm" src={source} poster={asset(preset.folder,'poster.png')} muted playsInline autoPlay={view.motion!==false} loop={loop} preload="auto" onEnded={()=>setDone(token)} onError={()=>setFailed(token)}/>}
     {failed===token&&!preview&&<span className="pet-art-error">动画加载失败</span>}
@@ -41,6 +56,32 @@ export function PetArtwork({skinKey,customSrc,view={},preview=false}:{skinKey?:s
   return <div className={'character-art '+(view.sleeping?'sleeping':'')}><div className="character-motion"><img src={source} alt="" draggable={false} onError={event=>{if(event.currentTarget.src!==new URL(classic,location.href).href)event.currentTarget.src=classic}}/></div></div>
 }
 
-export function PetGallery({selected,busy,onSelect}:{selected?:string;busy:boolean;onSelect:(id:string)=>void}){
-  return <div className="pet-gallery" aria-label="基础形象">{PET_PRESETS.map(p=><button key={p.id} aria-pressed={presetId(selected)===p.id} disabled={busy} onClick={()=>onSelect(p.id)} className={presetId(selected)===p.id?'selected':''}><span className="pet-gallery-art"><PetArtwork skinKey={'builtin:'+p.id} preview/></span><strong>{p.name}</strong><small>{p.description}</small></button>)}</div>
+const displayOrder = ['gpt', 'claude', 'gemini', 'shenshen', 'classic', 'fox', 'duck', 'crab']
+const visibleRoles = PET_PRESETS.some(p => p.kind === 'portrait')
+  ? [...PET_PRESETS].sort((a, b) => displayOrder.indexOf(a.id) - displayOrder.indexOf(b.id))
+  : PET_PRESETS
+
+export function PetGallery({ selected, busy, onSelect }: {
+  selected?: string
+  busy: boolean
+  onSelect: (id: string) => void
+}) {
+  return (
+    <div className="pet-gallery" aria-label="基础形象">
+      {visibleRoles.map(p => {
+        const active = presetId(selected) === p.id
+        const role = p.kind === 'portrait'
+        const wide = p.kind === 'video' || p.kind === 'image'
+        return (
+          <button key={p.id} data-id={p.id} data-format={wide ? 'wide' : p.kind}
+            aria-pressed={active} title={p.name + ' · ' + p.description} disabled={busy}
+            onClick={() => onSelect(p.id)} className={active ? 'selected' : ''}>
+            <span className="pet-gallery-art"><PetArtwork skinKey={'builtin:' + p.id} preview /></span>
+            <strong>{p.name}</strong>
+            <small>{role ? gestureNames[p.id] + ' · 48 帧' : p.description}</small>
+          </button>
+        )
+      })}
+    </div>
+  )
 }

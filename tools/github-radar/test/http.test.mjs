@@ -127,7 +127,15 @@ test('local HTTP API validates host, mutation token and settings; serves app and
     const entries = await (await fetch(`${base}/api/favorites`)).json();
     assert.deepEqual(entries.map(entry => entry.repo.name).sort(), ['test/new', 'test/old']);
     assert.equal((await save({ name: 'test/old', reportId: latest.id, saved: true })).status, 200);
+    const trial = data=>fetch(base+'/api/trial',{...options,body:JSON.stringify(data)});
+    const initialTrial=await (await trial({name:'test/new',trial:'later'})).json();
+    assert.equal(initialTrial.trial,'later');
     assert.equal((await save({ name: 'Test/NEW', saved: false })).status, 200);
+    const edited=await (await trial({name:'test/new',trial:'using',existing:true,description:'untrusted'})).json();
+    assert.equal(edited.trial,'using');
+    assert.equal(edited.description,initialTrial.description);
+    assert.equal((await trial({name:'test/new',trial:'',existing:true})).status,200);
+    assert.equal((await trial({name:'test/new',trial:'trying',existing:true})).status,404);
     assert.deepEqual((await (await fetch(`${base}/api/state`)).json()).favorites, ['test/old']);
     for (const broken of ['not JSON', '{"repo":"bad"}', '[{"repo":{"name":"x/y","topics":4}}]']) {
       await writeFile(path.join(dir, 'favorites.json'), broken);
@@ -184,6 +192,21 @@ test('toolbox stop requires an authenticated, idle managed server and frees the 
     assert.equal((await stop(info.token)).status,409);
     assert.ok((await (await fetch(base+'/api/health')).json()).busy);
     await rm(path.join(dir,'scan.lock'));
+    // A slow write must keep the store in use until the handler has finished.
+    const slow=http.request(base+'/api/trial',{method:'POST',headers:{'X-Radar-Token':info.token}});
+    const response=once(slow,'response');
+    slow.write('{"name":"demo/sample",');
+    let pending=false;
+    for(let n=0;n<25&&!pending;n++){
+      pending=(await (await fetch(base+'/api/health')).json()).busy;
+      if(!pending)await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    assert.equal(pending,true);
+    assert.equal((await stop(info.token)).status,409);
+    slow.end('"forget":true}');
+    const [saved]=await response;
+    saved.resume();
+    assert.equal(saved.statusCode,200);
     const exited=once(child,'exit');
     assert.equal((await stop(info.token)).status,200);
     await Promise.race([exited,new Promise((_,reject)=>setTimeout(()=>reject(Error('exit timeout')),6000).unref())]);

@@ -1,3 +1,6 @@
+import {createLens} from './lens.js';
+const assistantTheme = new URLSearchParams(location.search).get('assistant');
+if (assistantTheme === 'dark' || assistantTheme === 'light') document.documentElement.dataset.assistant = assistantTheme;
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -8,7 +11,7 @@ const formatDate = new Intl.DateTimeFormat('zh-CN', {
 });
 const date = value => value && Number.isFinite(Date.parse(value)) ? formatDate.format(new Date(value)) : '—';
 const periods = { daily: '日榜', weekly: '周榜', monthly: '月榜' };
-const views = { discover: '项目发现', favorites: '我的收藏', history: '扫描记录', settings: '偏好与计划' };
+const views = { discover: '项目发现', trial:'试用清单', favorites: '我的收藏', history: '扫描记录', settings: '偏好与计划' };
 let state, report, historyId, historySignature, favoritesList;
 let view = 'discover';
 let category = '全部分类';
@@ -19,9 +22,11 @@ let favoriteQueue = Promise.resolve();
 let pollTimer;
 let submitting = false;
 const pendingFavorites = new Set();
+const lens=createLens({$,esc,date,api,showError,state:()=>state,report:()=>report,favorites:()=>favoritesList,
+  draw:renderCards,saved:renderFavorites,refresh:updateReport,match:matchesQuery});
 
 async function api(url, body) {
-  const options = { signal: AbortSignal.timeout(url==='/api/guide'?75000:url==='/api/watch'?160000:url==='/api/settings'?40000:12000) };
+  const options = { signal: AbortSignal.timeout(url==='/api/evaluate'?42000:url==='/api/guide'?75000:url==='/api/watch'?160000:url==='/api/settings'?40000:12000) };
   if (body !== undefined) {
     options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json', 'X-Radar-Token': state?.token || '' };
@@ -67,6 +72,7 @@ function showView(name) {
   });
   $('#page-label').textContent = views[name];
   if (name === 'favorites') void loadFavorites();
+  if(name==='trial')lens.trials();
   window.scrollTo(0, 0);
 }
 
@@ -85,6 +91,7 @@ function chip(value, label, active, count) {
 function renderReport() {
   const repos = report?.repos || [];
   renderPicks();
+  lens.update();
   const comparison = report?.comparison;
   const visible = repos.filter(repo=>!repo.hidden);
   const matched = visible.filter(repo => repo.matchedInterests?.length).length;
@@ -173,6 +180,7 @@ function projectCard(repo, savedEntry) {
       ${repo.enriched ? `<p>许可证：${esc(repo.license)} · 最近提交：${date(repo.pushedAt)}</p>` : ''}
       ${(repo.cautions || []).map(note => `<p class="caution">${esc(note)}</p>`).join('')}
     </details>
+    ${lens.actions(repo,!!savedEntry)}
     <div class="card-actions"><button class="text-button" data-guide="${esc(repo.name)}">查看教程 ↗</button>
       ${savedEntry?'':`<button data-hide="${esc(repo.name)}" ${state.ignoredError?'disabled':''}>不感兴趣</button>`}
     </div>
@@ -184,7 +192,7 @@ function projectCard(repo, savedEntry) {
 function renderCards() {
   const query = $('#search').value.trim().toLowerCase();
   const repos = (report?.repos || []).filter(repo => {
-    if (repo.hidden) return false;
+    if (repo.hidden||!lens.visible(repo)) return false;
     if (category !== '全部分类' && repo.category !== category) return false;
     if (focus === 'new' && repo.previousRank !== null) return false;
     if (focus === 'up' && !(repo.previousRank > repo.rank)) return false;
@@ -284,6 +292,7 @@ function resetFilters() {
   category = '全部分类';
   focus = 'all';
   $('#search').value = '';
+  lens.reset();
 }
 
 function showLatest() {
@@ -308,13 +317,17 @@ async function refresh(force=false) {
     const initial = !state;
     const completed=state?.job?.running&&!next.job.running;
     const changed = initial || force || state.latest?.id !== next.latest?.id || state.latest?.detailsAt!==next.latest?.detailsAt ||
-      JSON.stringify([state?.settings,state?.ignored,state?.favorites])!==JSON.stringify([next.settings,next.ignored,next.favorites]);
+      lens.signature(state)!==lens.signature(next);
     if (!initial && favoriteVersion !== savedSerial && !next.favoritesError) next.favorites = state.favorites;
     const changedSaved = initial || state.favoritesError !== next.favoritesError ||
       state.favorites.join(',') !== next.favorites.join(',');
     state = next;
+    if(changed)lens.trials();
     if (initial) {
       $('#interests').value = state.settings.interests.join(', ');
+      $('#topics').value=(state.settings.topics||[]).join('\n');
+      $('#auto-evaluate').checked=!!state.settings.autoEvaluate;
+      $('#suppress-seen').checked=state.settings.suppressSeen!==false;
       $('#weekly-enabled').checked = state.settings.weeklyEnabled;
       $('#weekday').value=String(state.settings.weekday??1);
       $('#weekly-time').value=state.settings.time||'09:00';
@@ -415,6 +428,8 @@ $('#settings-form').addEventListener('submit', async event => {
   try {
     const settings = await api('/api/settings', {
       interests: $('#interests').value.split(/[,，\n]/).map(word => word.trim()).filter(Boolean),
+      topics:$('#topics').value.split(/\r?\n/).map(t=>t.trim()).filter(Boolean),
+      suppressSeen:$('#suppress-seen').checked,autoEvaluate:$('#auto-evaluate').checked,
       weeklyEnabled: $('#weekly-enabled').checked, weekday:Number($('#weekday').value),time:$('#weekly-time').value
     });
     $('#interests').value = settings.interests.join(', ');
@@ -471,6 +486,8 @@ function trackingCard(data) {
     <small>最近推送 ${date(data.pushedAt)} · 检查于 ${date(data.checkedAt)}</small>
     <small>${data.releasePending?'发布信息本次未更新 · ':''}${data.release ? '最新发布 '+esc(data.release.tag)+' · '+date(data.release.publishedAt) :
       data.releaseAt?'没有正式发布记录':'暂未取得发布信息'}${data.releasePending&&data.releaseAt?' · 上次核对于 '+date(data.releaseAt):''}</small>
+    ${data.release&&data.previousTag?`<strong>版本变化　${esc(data.previousTag)} → ${esc(data.release.tag)}</strong>`:''}
+    ${data.release?.notes?.length?`<details><summary>更新摘要 · 发布原文节选</summary><ul>${data.release.notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:''}
   </div>`;
 }
 

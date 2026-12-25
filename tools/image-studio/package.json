@@ -1,0 +1,16 @@
+{
+  "name": "little-tools-image-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "批量压缩、缩放、转格式，导出不含原始定位信息的新图。",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "open": "node server.mjs --open",
+    "test": "node --test test/*.test.mjs"
+  }
+}

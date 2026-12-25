@@ -1,0 +1,16 @@
+{
+  "name": "little-tools-inspiration",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "保存网页、图片与文字，按标签或内容找回零散灵感。",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "open": "node server.mjs --open",
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,16 @@
+[
+  ".env.example",
+  "README.md",
+  "lib/main.mjs",
+  "package-lock.json",
+  "package.json",
+  "release-files.json",
+  "server.mjs",
+  "test/core.test.mjs",
+  "web/app.js",
+  "web/mobile.css",
+  "web/mobile.html",
+  "web/phone.js",
+  "web/share.js",
+  "启动.cmd"
+]

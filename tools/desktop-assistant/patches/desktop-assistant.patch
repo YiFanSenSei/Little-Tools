@@ -1,8 +1,8 @@
 diff --git a/electron/main.ts b/electron/main.ts
-index af20d75..e13148e 100644
+index af20d75..c49d50b 100644
 --- a/electron/main.ts
 +++ b/electron/main.ts
-@@ -1,4 +1,26 @@
+@@ -1,4 +1,29 @@
 -import { app, BrowserWindow, ipcMain, clipboard, dialog, screen, nativeImage, Tray, Menu, globalShortcut } from 'electron'
 -import { join } from 'path'
 -import { exec } from 'child_process'
@@ -12,10 +12,13 @@ index af20d75..e13148e 100644
 +import { mkdirSync } from 'fs'
 +import { execFile, spawn } from 'child_process'
 +import { readdir, stat, writeFile, readFile, rename, unlink } from 'fs/promises'
-+import { startCaptures, stopCaptures, textHistoryEnabled, setSnippingHandler, onCaptureEvent, prepareSnipping, registerRecentKey, onTextResumed, clipboardRevision, captureWorkSuspended } from './captures'
++import { registerRecorder } from './recorder'
++import { registerToolHost } from './tool-host'
++import { startCaptures, stopCaptures, onLibraryTarget, textHistoryEnabled, setSnippingHandler, onCaptureEvent, prepareSnipping, registerRecentKey, onTextResumed, clipboardRevision, captureWorkSuspended } from './captures'
 +import { readClipboardImage, writeClipboardImage } from './clipboard-images'
++import { pinControl } from './capture-tools'
 +import { showRecentPanel, startPet, stopPet, restorePet, hidePetFor, openLibrary, petMenu } from './pet'
-+let mainTarget:{settings?:boolean;id?:string;filter?:'all'|'favorites';nonce:number}={filter:'all',nonce:0}
++let mainTarget:{tools?:boolean;toolId?:string;ocr?:boolean;compose?:string[];edit?:boolean;settings?:boolean;id?:string;filter?:'all'|'favorites';nonce:number}={filter:'all',nonce:0}
 +
 +// Separate data and single-instance identity from the unmodified upstream app.
 +app.setName('little-tools-desktop-capture')
@@ -33,15 +36,18 @@ index af20d75..e13148e 100644
 +  showMainWindow()
 +  mainWindow?.webContents.send('main-navigate', mainTarget)
 +}
-@@ -32 +53,0 @@ const MAX_TEXT_ENTRIES = 100
+@@ -32 +56,0 @@ const MAX_TEXT_ENTRIES = 100
 -const MAX_IMAGE_ENTRIES = 20
-@@ -36 +57 @@ async function getRunningProcesses(): Promise<Set<string>> {
+@@ -36 +60 @@ async function getRunningProcesses(): Promise<Set<string>> {
 -    exec('tasklist /FO CSV /NH', { encoding: 'utf8', windowsHide: true }, (err, stdout) => {
 +    execFile('tasklist.exe', ['/FO','CSV','/NH'], { encoding: 'utf8', windowsHide: true }, (err, stdout) => {
-@@ -64,0 +86,2 @@ function createWindow() {
+@@ -54,0 +79,2 @@ function createWindow() {
++    minWidth: 520,
++    minHeight: 400,
+@@ -64,0 +91,2 @@ function createWindow() {
 +  mainWindow.webContents.setWindowOpenHandler(() => ({ action:'deny' }))
 +  mainWindow.webContents.on('will-navigate', event => event.preventDefault())
-@@ -74,18 +97,2 @@ function createWindow() {
+@@ -74,18 +102,2 @@ function createWindow() {
 -    dialog.showMessageBox(mainWindow!, {
 -      type: 'question',
 -      buttons: ['关闭应用', '后台运行'],
@@ -62,33 +68,44 @@ index af20d75..e13148e 100644
 -    })
 +    mainWindow?.hide()
 +    restorePet()
-@@ -128,0 +136 @@ function showMainWindow() {
+@@ -128,0 +141 @@ function showMainWindow() {
 +  if (mainWindow.isMinimized()) mainWindow.restore()
-@@ -137 +145,3 @@ function createTray() {
+@@ -137 +150,5 @@ function createTray() {
 -    { label: '显示主窗口', click: () => showMainWindow() },
 +    { label: '找回桌面助手', click: () => restorePet() },
 +    { label: '打开桌面助手', click: () => {void openLibrary()} },
++    { label: '显示或隐藏全部贴图', click: () => {pinControl('toggle')} },
++    { label: '恢复贴图交互', click: () => {pinControl('unlock')} },
 +    { label: '宠物菜单', click: () => petMenu() },
-@@ -142,2 +152,2 @@ function createTray() {
+@@ -142,2 +159,2 @@ function createTray() {
 -  tray.on('click', () => showMainWindow())
 -  tray.on('double-click', () => showMainWindow())
 +  tray.on('click', () => restorePet())
 +  tray.on('double-click', () => {void openLibrary()})
-@@ -171,0 +182,2 @@ function createPopupWindow() {
+@@ -171,0 +189,2 @@ function createPopupWindow() {
 +  popupWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 +  popupWindow.webContents.on('will-navigate', event => event.preventDefault())
-@@ -217,0 +230 @@ function applyHotkey(): { success: boolean; error?: string } {
-+  registerRecentKey(showRecentPanel)
-@@ -219,2 +232,6 @@ function applyHotkey(): { success: boolean; error?: string } {
+@@ -215,0 +235,6 @@ async function persistHotkeyConfig() {
++let activeLauncherKey=''
++function detachLauncherKey(){
++  if(activeLauncherKey)globalShortcut.unregister(activeLauncherKey)
++  activeLauncherKey=''
++}
++
+@@ -217 +242 @@ function applyHotkey(): { success: boolean; error?: string } {
+-  globalShortcut.unregisterAll()
++  detachLauncherKey()
+@@ -219,2 +244,7 @@ function applyHotkey(): { success: boolean; error?: string } {
 -  const ok = globalShortcut.register(hotkeyAccelerator, togglePopupWindow)
 -  return ok ? { success: true } : { success: false, error: '快捷键注册失败，可能已被其他程序占用' }
 +  try {
 +    if (!globalShortcut.isRegistered(hotkeyAccelerator) && globalShortcut.register(hotkeyAccelerator, togglePopupWindow)) {
++      activeLauncherKey=hotkeyAccelerator
 +      return { success: true }
 +    }
 +  } catch { /* A saved or user-supplied accelerator may be invalid. */ }
 +  return { success: false, error: '快捷键无效或已被占用，请更换快捷键。' }
-@@ -262,6 +279,15 @@ function stopProcessCheck() {
+@@ -262,6 +292,15 @@ function stopProcessCheck() {
 -function persistClipboardHistory() {
 -  if (!clipboardHistoryPath) return
 -  writeFile(clipboardHistoryPath, JSON.stringify(clipboardHistory), 'utf8').catch(() => {
@@ -110,10 +127,10 @@ index af20d75..e13148e 100644
 +      await unlink(temp).catch(()=>{})
 +      throw new Error('文字历史未能保存，原记录已保留。请检查磁盘和权限。')
 +    }
-@@ -268,0 +295,2 @@ function persistClipboardHistory() {
+@@ -268,0 +308,2 @@ function persistClipboardHistory() {
 +  historyWrites = job.catch(()=>{})
 +  return job.then(()=>clipboardHistory)
-@@ -274,4 +302,5 @@ async function loadClipboardHistory() {
+@@ -274,4 +315,5 @@ async function loadClipboardHistory() {
 -    const raw = await readFile(clipboardHistoryPath, 'utf8')
 -    const parsed = JSON.parse(raw)
 -    if (Array.isArray(parsed)) clipboardHistory = parsed
@@ -123,22 +140,22 @@ index af20d75..e13148e 100644
 +        !['text','image'].includes(e.type) || typeof e.content !== 'string' || !Number.isFinite(e.timestamp))) throw new Error()
 +    clipboardHistory = parsed
 +  } catch (error) {
-@@ -278,0 +308 @@ async function loadClipboardHistory() {
+@@ -278,0 +321 @@ async function loadClipboardHistory() {
 +    historyBlocked = (error as NodeJS.ErrnoException)?.code !== 'ENOENT'
-@@ -283,5 +313 @@ function addClipboardEntry(entry: ClipboardEntry) {
+@@ -283,2 +326 @@ function addClipboardEntry(entry: ClipboardEntry) {
 -  clipboardHistory = [entry, ...clipboardHistory]
 -  if (entry.type === 'image') {
--    let n = 0
++  return changeHistory(current => {
+@@ -286,6 +328,2 @@ function addClipboardEntry(entry: ClipboardEntry) {
 -    clipboardHistory = clipboardHistory.filter(e => e.type !== 'image' || ++n <= MAX_IMAGE_ENTRIES)
 -  } else {
-+  return changeHistory(current => {
-@@ -289,3 +315,2 @@ function addClipboardEntry(entry: ClipboardEntry) {
+-    let n = 0
 -    clipboardHistory = clipboardHistory.filter(e => e.type !== 'text' || ++n <= MAX_TEXT_ENTRIES)
 -  }
 -  persistClipboardHistory()
 +    return [entry, ...current].filter(e => e.type !== 'text' || ++n <= MAX_TEXT_ENTRIES)
 +  })
-@@ -294,12 +319,11 @@ function addClipboardEntry(entry: ClipboardEntry) {
+@@ -294,12 +332,11 @@ function addClipboardEntry(entry: ClipboardEntry) {
 -function pollClipboard() {
 -  // 图片优先：剪贴板含图片时按图片记录
 -  const image = clipboard.readImage()
@@ -162,7 +179,7 @@ index af20d75..e13148e 100644
 +  clipboardLastSeen = null
 +  void pollClipboard()
 +}
-@@ -307,6 +331,18 @@ function pollClipboard() {
+@@ -307,6 +344,18 @@ function pollClipboard() {
 -  const text = clipboard.readText()
 -  if (text && text.trim()) {
 -    if (clipboardLastSeen === text) return
@@ -187,20 +204,25 @@ index af20d75..e13148e 100644
 +    if (!value.trim() || previous === value || value.length>100000) return
 +    if (!clipboardHistory.some(entry => entry.type === 'text' && entry.content === value)) {
 +      await addClipboardEntry({ id: Date.now().toString(), type: 'text', content: value, timestamp: Date.now() })
-@@ -314 +350,2 @@ function pollClipboard() {
+@@ -314 +363,2 @@ function pollClipboard() {
 -  }
 +  } catch { /* Retry without consuming a locked clipboard. */ }
 +  finally { readingText = false }
-@@ -319,2 +356,3 @@ function startClipboardMonitor() {
+@@ -319,2 +369,3 @@ function startClipboardMonitor() {
 -  pollClipboard()
 -  clipboardInterval = setInterval(pollClipboard, 1500)
 +  onTextResumed(resetTextBaseline)
 +  resetTextBaseline()
 +  clipboardInterval = setInterval(() => void pollClipboard(), 1500)
-@@ -323,0 +362,2 @@ app.whenReady().then(async () => {
+@@ -323,0 +375,5 @@ app.whenReady().then(async () => {
 +  if (!singleInstance) return
++  onLibraryTarget(target=>{mainTarget=target;showMainWindow();mainWindow?.webContents.send('main-navigate',target)})
 +  await startCaptures()
-@@ -328 +368,18 @@ app.whenReady().then(async () => {
++  registerRecorder(()=>mainWindow)
++  registerToolHost(()=>mainWindow)
+@@ -326,0 +383 @@ app.whenReady().then(async () => {
++  registerRecentKey(showRecentPanel)
+@@ -328 +385,18 @@ app.whenReady().then(async () => {
 -  createWindow()
 +  let snipTimer:ReturnType<typeof setTimeout>|null=null
 +  let cancelSnip:()=>void=()=>{}
@@ -220,21 +242,24 @@ index af20d75..e13148e 100644
 +  }
 +  setSnippingHandler(snip)
 +  await startPet({snip,quit:()=>{isQuitting=true;app.quit()},openMain:target=>{mainTarget=target;showMainWindow();mainWindow?.webContents.send('main-navigate',mainTarget)}})
-@@ -330 +387,2 @@ app.whenReady().then(async () => {
+@@ -330 +404,2 @@ app.whenReady().then(async () => {
 -})
 +  if (process.argv.includes('--settings')) openCaptureSettings()
 +}).catch(error => { dialog.showErrorBox('桌面助手启动失败', error instanceof Error?error.message:'无法打开本机数据目录'); app.quit() })
-@@ -342,0 +401,2 @@ app.on('before-quit', () => {
+@@ -342,0 +418,2 @@ app.on('before-quit', () => {
 +  stopCaptures()
 +  stopPet()
-@@ -348,3 +408 @@ app.on('activate', () => {
+@@ -348,3 +425 @@ app.on('activate', () => {
 -  if (BrowserWindow.getAllWindows().length === 0) {
 -    createWindow()
 -  }
 +  restorePet()
-@@ -363,0 +422 @@ ipcMain.handle('window-is-maximized', () => mainWindow?.isMaximized() ?? false)
+@@ -363,0 +439 @@ ipcMain.handle('window-is-maximized', () => mainWindow?.isMaximized() ?? false)
 +ipcMain.handle('main-target-get',()=>mainTarget)
-@@ -400,5 +459,8 @@ ipcMain.on('hotkey-resume', () => applyHotkey())
+@@ -396 +472 @@ ipcMain.handle('hotkey-set', async (_event, enabled: boolean, accelerator: strin
+-ipcMain.on('hotkey-pause', () => globalShortcut.unregisterAll())
++ipcMain.on('hotkey-pause', detachLauncherKey)
+@@ -400,5 +476,8 @@ ipcMain.on('hotkey-resume', () => applyHotkey())
 -ipcMain.handle('launch-app', async (_event, cmd: string) => {
 -  return new Promise((resolve) => {
 -    exec(`start ${cmd}`, (err) => {
@@ -248,60 +273,69 @@ index af20d75..e13148e 100644
 +    const child = spawn(executable, [], { shell: false, detached: true, stdio: 'ignore' })
 +    child.once('error', () => resolve({ success:false, error:'启动失败，请核对应用名称或使用完整路径。' }))
 +    child.once('spawn', () => { child.unref(); resolve({ success:true }) })
-@@ -410,2 +472,2 @@ ipcMain.handle('clipboard-read', () => clipboard.readText())
+@@ -410,2 +489,2 @@ ipcMain.handle('clipboard-read', () => clipboard.readText())
 -ipcMain.handle('clipboard-write', (_event, text: string) => {
 -  clipboard.writeText(text)
 +ipcMain.handle('clipboard-write', async (_event, text: string) => {
 +  await clipboard.writeText(text)
-@@ -416,2 +478,2 @@ ipcMain.handle('clipboard-write', (_event, text: string) => {
+@@ -416,2 +495,2 @@ ipcMain.handle('clipboard-write', (_event, text: string) => {
 -ipcMain.handle('clipboard-read-image', () => {
 -  const image = clipboard.readImage()
 +ipcMain.handle('clipboard-read-image', async () => {
 +  const image = await readClipboardImage()
-@@ -422 +484 @@ ipcMain.handle('clipboard-read-image', () => {
+@@ -422 +501 @@ ipcMain.handle('clipboard-read-image', () => {
 -ipcMain.handle('clipboard-write-image', (_event, dataUrl: string) => {
 +ipcMain.handle('clipboard-write-image', async (_event, dataUrl: string) => {
-@@ -425 +487 @@ ipcMain.handle('clipboard-write-image', (_event, dataUrl: string) => {
+@@ -425 +504 @@ ipcMain.handle('clipboard-write-image', (_event, dataUrl: string) => {
 -  clipboard.writeImage(image)
 +  await writeClipboardImage(image)
-@@ -430,4 +492,2 @@ ipcMain.handle('clipboard-write-image', (_event, dataUrl: string) => {
+@@ -430,4 +509,2 @@ ipcMain.handle('clipboard-write-image', (_event, dataUrl: string) => {
 -ipcMain.handle('clipboard-history-get', () => clipboardHistory)
 -ipcMain.handle('clipboard-history-delete', (_event, id: string) => {
 -  clipboardHistory = clipboardHistory.filter(e => e.id !== id)
 -  persistClipboardHistory()
 +ipcMain.handle('clipboard-history-get', () => {
 +  if (historyBlocked) throw new Error('文字历史损坏，已保留原文件并停止记录。')
-@@ -435,0 +496,3 @@ ipcMain.handle('clipboard-history-delete', (_event, id: string) => {
+@@ -435,0 +513,3 @@ ipcMain.handle('clipboard-history-delete', (_event, id: string) => {
 +ipcMain.handle('clipboard-history-delete', (_event, id: string) => {
 +  return changeHistory(current=>current.filter(e=>e.id!==id))
 +})
-@@ -437,3 +500 @@ ipcMain.handle('clipboard-history-clear', () => {
+@@ -437,3 +517 @@ ipcMain.handle('clipboard-history-clear', () => {
 -  clipboardHistory = []
 -  persistClipboardHistory()
 -  return clipboardHistory
 +  return changeHistory(()=>[])
-@@ -442,3 +503 @@ ipcMain.handle('clipboard-history-delete-before', (_event, cutoff: number) => {
+@@ -442,3 +520 @@ ipcMain.handle('clipboard-history-delete-before', (_event, cutoff: number) => {
 -  clipboardHistory = clipboardHistory.filter(e => e.timestamp > cutoff)
 -  persistClipboardHistory()
 -  return clipboardHistory
 +  return changeHistory(current=>current.filter(e=>e.timestamp>cutoff))
 diff --git a/electron/preload.ts b/electron/preload.ts
-index b5bbe68..40fbf2c 100644
+index b5bbe68..27b73fa 100644
 --- a/electron/preload.ts
 +++ b/electron/preload.ts
-@@ -3 +3,10 @@ import { contextBridge, ipcRenderer } from 'electron'
+@@ -3 +3,19 @@ import { contextBridge, ipcRenderer } from 'electron'
 -contextBridge.exposeInMainWorld('electronAPI', {
-+if (process.argv.includes('--capture-pin')) {
++if(process.argv.includes('--record-window')){
++  contextBridge.exposeInMainWorld('recorder',{close:()=>ipcRenderer.send('record-control','close'),
++    roll:(type:string)=>ipcRenderer.send('record-control','rolling',type),
++    ended:()=>ipcRenderer.send('record-control','ended'),
++    save:(kind:string,data:Uint8Array)=>ipcRenderer.invoke('record-save',kind,data)})
++} else if (process.argv.includes('--capture-pin')) {
 +  window.addEventListener('DOMContentLoaded', async () => {
 +    const img = document.querySelector('img')
 +    document.querySelector('button')?.addEventListener('click', () => window.close())
++    window.addEventListener('wheel',e=>ipcRenderer.send('pin-action','zoom',e.deltaY<0?1:-1))
++    document.querySelector('input')?.addEventListener('input',e=>ipcRenderer.send('pin-action','opacity',Number((e.target as HTMLInputElement).value)))
++    document.querySelector('#pass')?.addEventListener('click',()=>{if(confirm('开启鼠标穿透后，在系统托盘右键选择「恢复贴图交互」可解除。'))ipcRenderer.send('pin-action','pass')})
++    document.querySelector('#hide')?.addEventListener('click',()=>ipcRenderer.send('pin-action','hide'))
 +    if (img) {
 +      try { img.src = await ipcRenderer.invoke('capture-pin-data') }
 +      catch { img.alt = '无法读取原图，按 Esc 关闭' }
 +    }
 +  })
 +} else contextBridge.exposeInMainWorld('electronAPI', {
-@@ -8,0 +18,44 @@ contextBridge.exposeInMainWorld('electronAPI', {
+@@ -8,0 +27,53 @@ contextBridge.exposeInMainWorld('electronAPI', {
 +  petGet:()=>ipcRenderer.invoke('pet-get'),
 +  petPresetSelect:(id:string)=>ipcRenderer.invoke('pet-preset-select',id),
 +  petPackChoose:()=>ipcRenderer.invoke('pet-pack-choose'),
@@ -309,6 +343,9 @@ index b5bbe68..40fbf2c 100644
 +  petSkinChoose:()=>ipcRenderer.invoke('pet-skin-choose'),
 +  petSkinReset:()=>ipcRenderer.invoke('pet-skin-reset'),
 +  petConfigure:(patch:unknown)=>ipcRenderer.invoke('pet-configure',patch),
++  petDrop:(data:Uint8Array)=>ipcRenderer.invoke('pet-drop',data),
++  petLink:()=>ipcRenderer.invoke('pet-link'),
++  petCommand:(text:string)=>ipcRenderer.invoke('pet-command',text),
 +  petInteract:(action:string)=>ipcRenderer.invoke('pet-interact',action),
 +  petToggle:()=>ipcRenderer.invoke('pet-toggle'),
 +  petMenu:()=>ipcRenderer.send('pet-menu'),
@@ -320,11 +357,17 @@ index b5bbe68..40fbf2c 100644
 +  petPanelClose:()=>ipcRenderer.send('pet-panel-close'),
 +  petQuit:()=>ipcRenderer.send('pet-quit'),
 +  petIgnore:(ignore:boolean)=>ipcRenderer.send('pet-ignore',ignore),
-+  petDragStart:()=>ipcRenderer.send('pet-drag-start'),
++  petDragStart:(head:boolean)=>ipcRenderer.send('pet-drag-start',head),
 +  petDragEnd:(cancelled?:boolean)=>ipcRenderer.invoke('pet-drag-end',cancelled),
 +  mainTargetGet:()=>ipcRenderer.invoke('main-target-get'),
 +  onMainNavigate:(listener:(target:unknown)=>void)=>{const handler=(_event:unknown,target:unknown)=>listener(target);ipcRenderer.on('main-navigate',handler);return ()=>ipcRenderer.removeListener('main-navigate',handler)},
 +  onPetState:(listener:(state:unknown)=>void)=>{const handler=(_event:unknown,state:unknown)=>listener(state);ipcRenderer.on('pet-state',handler);return ()=>ipcRenderer.removeListener('pet-state',handler)},
++  recordOpen:()=>ipcRenderer.invoke('record-open'),
++  basket:(action:string,ids?:string[])=>ipcRenderer.invoke('basket',action,ids),
++  searchOCR:(term:string)=>ipcRenderer.invoke('text-index','search',term),
++  textIndex:(action:string,input?:string[]|string)=>ipcRenderer.invoke('text-index',action,input),
++  onLibraryTools:(fn:()=>void)=>{const listener=()=>fn();ipcRenderer.on('library-change',listener);return ()=>ipcRenderer.removeListener('library-change',listener)},
++  pinControl:(mode:string)=>ipcRenderer.invoke('pin-control',mode),
 +  capturesGet: () => ipcRenderer.invoke('captures-get'),
 +  capturesThumbnails:(ids:string[]) => ipcRenderer.invoke('captures-thumbnails',ids),
 +  capturesPin:(id:string) => ipcRenderer.invoke('captures-pin',id),
@@ -346,8 +389,22 @@ index b5bbe68..40fbf2c 100644
 +  capturesSnipping: () => ipcRenderer.invoke('captures-snipping'),
 +  capturesTopmost: (enabled:boolean) => ipcRenderer.invoke('captures-topmost',enabled),
 +  onCapturesChanged: (listener:()=>void) => { const handler=()=>listener();ipcRenderer.on('captures-changed',handler);return ()=>ipcRenderer.removeListener('captures-changed',handler) },
+@@ -20,0 +92,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
++  petOpenTools: () => ipcRenderer.send('pet-open-tools'),
++  systemTools: (action:string, id?:string, dark=true) => ipcRenderer.invoke('system-tools', action, id, dark),
++  placeTool: (slot:unknown) => ipcRenderer.send('system-tools-place', slot),
++  onSystemTools: (listener:(message:string)=>void) => {
++    const onChange = (_event:unknown, message:string) => listener(message)
++    ipcRenderer.on('system-tools-changed', onChange)
++    return () => { ipcRenderer.removeListener('system-tools-changed', onChange) }
++  },
++  onToolBack: (listener:()=>void) => {
++    const back = () => listener()
++    ipcRenderer.on('system-tools-back', back)
++    return () => { ipcRenderer.removeListener('system-tools-back', back) }
++  },
 diff --git a/src/App.tsx b/src/App.tsx
-index b96c802..19705fc 100644
+index b96c802..79fad66 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
 @@ -6,0 +7 @@ import { Settings } from './components/Settings'
@@ -355,13 +412,28 @@ index b96c802..19705fc 100644
 @@ -8 +9 @@ import { useSchedule } from './hooks/useSchedule'
 -import type { ViewType } from './types'
 +import type { ViewType, MainTarget } from './types'
-@@ -14 +15,3 @@ export function App() {
+@@ -14 +15,14 @@ export function App() {
 -  const [currentView, setCurrentView] = useState<ViewType>('dashboard')
 +  const [currentView, setCurrentView] = useState<ViewType>('captures')
 +  const [captureTarget,setCaptureTarget]=useState<MainTarget>({nonce:0})
-+  useEffect(()=>{const navigate=(target:MainTarget)=>{setCaptureTarget(target);setCurrentView('captures')};const off=window.electronAPI.onMainNavigate(navigate);void window.electronAPI.mainTargetGet().then(navigate);return off},[])
-@@ -28,0 +32 @@ export function App() {
++  useEffect(() => {
++    let current = true, received = false
++    function navigate(target: MainTarget) {
++      if (!current) return
++      received = true
++      setCaptureTarget(target)
++      setCurrentView(target.tools ? 'tools' : 'captures')
++    }
++    const off = window.electronAPI.onMainNavigate(navigate)
++    void window.electronAPI.mainTargetGet().then(target => { if (!received) navigate(target) })
++    return () => { current = false; off() }
++  }, [])
+@@ -28,0 +43 @@ export function App() {
 +      case 'captures': return <Captures target={captureTarget}/>
+@@ -41 +56,2 @@ export function App() {
+-        return <SystemTools />
++        return <SystemTools key={captureTarget.nonce} toolId={captureTarget.toolId}
++          onHandled={() => setCaptureTarget(prev => ({ ...prev, toolId: undefined }))} />
 diff --git a/src/components/Sidebar.tsx b/src/components/Sidebar.tsx
 index 6e1087a..157477c 100644
 --- a/src/components/Sidebar.tsx
@@ -369,16 +441,18 @@ index 6e1087a..157477c 100644
 @@ -12,0 +13 @@ export function Sidebar({ currentView, onViewChange }: SidebarProps) {
 +        <button className={`nav-item ${currentView === 'captures' ? 'active' : ''}`} onClick={() => onViewChange('captures')}><span className="nav-icon">▧</span><span>截图收纳</span></button>
 diff --git a/src/components/SystemTools.tsx b/src/components/SystemTools.tsx
-index 8c6ae7e..355a27f 100644
+index 8c6ae7e..8d82805 100644
 --- a/src/components/SystemTools.tsx
 +++ b/src/components/SystemTools.tsx
-@@ -152 +152,4 @@ function ClipboardManager() {
+@@ -3,0 +4 @@ import './SystemTools.css'
++import { SystemHub } from './SystemHub'
+@@ -152 +153,4 @@ function ClipboardManager() {
 -      const list = await window.electronAPI?.clipboardHistoryGet()
 +      const list = await window.electronAPI?.clipboardHistoryGet().catch(()=>{
 +        if(mounted)setStatus('无法读取文字历史，原文件已保留。请备份本机数据目录后检查历史文件。')
 +        return undefined
 +      })
-@@ -190,10 +193,3 @@ function ClipboardManager() {
+@@ -190,10 +194,3 @@ function ClipboardManager() {
 -  const deleteEntry = async (id: string) => {
 -    applyList(await window.electronAPI?.clipboardHistoryDelete(id))
 -  }
@@ -392,57 +466,112 @@ index 8c6ae7e..355a27f 100644
 +  const update = async (result?:Promise<ClipboardEntry[]>) => {
 +    try { applyList(await result); setStatus('') }
 +    catch { setStatus('删除未完成，原记录已保留。请检查本机空间和权限。') }
-@@ -200,0 +197,3 @@ function ClipboardManager() {
+@@ -200,0 +198,3 @@ function ClipboardManager() {
 +  const deleteEntry = (id:string) => update(window.electronAPI?.clipboardHistoryDelete(id))
 +  const deleteAll = () => update(window.electronAPI?.clipboardHistoryClear())
 +  const deleteOlderThan = (ms:number) => update(window.electronAPI?.clipboardHistoryDeleteBefore(Date.now()-ms))
-@@ -213 +212 @@ function ClipboardManager() {
+@@ -213 +213 @@ function ClipboardManager() {
 -        <span className="monitoring-badge">● 后台持续监听中</span>
 +        <span className="monitoring-badge">图片请到「截图收纳」查看；文字自动记录默认关闭</span>
-@@ -215 +214 @@ function ClipboardManager() {
+@@ -215 +215 @@ function ClipboardManager() {
 -        {showHint && <span className="capture-hint">应用运行期间由后台持续监听剪贴板，即使不在本界面也会记录；新内容立刻记录，相同内容只记录一次。</span>}
 +        {showHint && <span className="capture-hint">在「截图收纳」中开启文字记录后，助手会定期收集新复制的文字，最多保留 100 条。开启或恢复前的内容会跳过。隐私暂停同时停止文字和图片收集。</span>}
+@@ -364 +364 @@ function QuickNotes() {
+-export function SystemTools() {
++export function SystemTools({ toolId, onHandled }: { toolId?: string; onHandled: () => void }) {
+@@ -387,27 +387 @@ export function SystemTools() {
+-  return (
+-    <div className="system-tools">
+-      <h2>系统工具</h2>
+-      <div className="tools-grid">
+-        <div className="tool-card" onClick={() => setActiveTool('launcher')}>
+-          <span className="tool-icon">🚀</span>
+-          <span className="tool-name">应用启动器</span>
+-          <span className="tool-desc">快速启动常用应用</span>
+-        </div>
+-        <div className="tool-card" onClick={() => setActiveTool('clipboard')}>
+-          <span className="tool-icon">📋</span>
+-          <span className="tool-name">剪贴板管理</span>
+-          <span className="tool-desc">文本和图片历史记录</span>
+-        </div>
+-        <div className="tool-card" onClick={() => setActiveTool('file-search')}>
+-          <span className="tool-icon">🔍</span>
+-          <span className="tool-name">文件搜索</span>
+-          <span className="tool-desc">快速查找文件</span>
+-        </div>
+-        <div className="tool-card" onClick={() => setActiveTool('notes')}>
+-          <span className="tool-icon">📝</span>
+-          <span className="tool-name">快速笔记</span>
+-          <span className="tool-desc">随手记录想法</span>
+-        </div>
+-      </div>
+-    </div>
+-  )
++  return <SystemHub onBuiltin={setActiveTool} toolId={toolId} onHandled={onHandled} />
 diff --git a/src/main.tsx b/src/main.tsx
-index 27f0c46..50e63fd 100644
+index 27f0c46..931e97d 100644
 --- a/src/main.tsx
 +++ b/src/main.tsx
 @@ -6,0 +7,2 @@ const isPopup = params.get('view') === 'popup'
 +const petView = params.get('view')
 +if (petView?.startsWith('pet')) document.documentElement.dataset.surface=petView
-@@ -9 +11,4 @@ async function render() {
+@@ -9 +11,10 @@ async function render() {
 -  if (isPopup) {
++  if(petView==='recorder'){
++    document.documentElement.dataset.surface='recorder'
++    const {Recorder}=await import('./components/Recorder')
++    ReactDOM.createRoot(document.getElementById('root')!).render(<Recorder/>)
++    return
++  }
 +  if (petView?.startsWith('pet')) {
 +    const { Pet, PetPanel, PetBubble } = await import('./components/Pet')
 +    ReactDOM.createRoot(document.getElementById('root')!).render(petView==='pet-panel'?<PetPanel/>:petView==='pet-bubble'?<PetBubble/>:<Pet/>)
 +  } else if (isPopup) {
 diff --git a/src/types/index.ts b/src/types/index.ts
-index d4093b3..e0da9d1 100644
+index d4093b3..cad2e80 100644
 --- a/src/types/index.ts
 +++ b/src/types/index.ts
-@@ -25 +25,6 @@ export interface ClipboardEntry {
+@@ -25 +25,9 @@ export interface ClipboardEntry {
 -export type ViewType = 'dashboard' | 'schedule' | 'tools' | 'settings'
-+export interface CaptureRecord { id:string;timestamp:number;title:string;thumbnail?:string;width:number;height:number;bytes:number;favorite:boolean;deletedAt:number|null }
++export type BasketState={ids:string[];cursor:number;active:boolean;working:boolean;message:string}
++export type IndexProgress={running:boolean;total:number;done:number;failed:number;count:number;message:string}
++export type Region={x:number;y:number;width:number;height:number}
++export interface CaptureRecord { folder?:string;tags?:string[]; id:string;timestamp:number;title:string;thumbnail?:string;width:number;height:number;bytes:number;favorite:boolean;deletedAt:number|null }
 +export interface CaptureState { records:CaptureRecord[];settings:{enabled:boolean;textEnabled:boolean;quickKey?:boolean;pausedUntil?:number;quotaMB?:number;retentionDays?:number};trashBytes:number;bytes:number;maxBytes:number;warning:string|null;message:string }
-+export interface MainTarget {settings?:boolean;id?:string;filter?:'all'|'favorites';nonce:number}
++export interface MainTarget {tools?:boolean;toolId?:string;ocr?:boolean;compose?:string[];edit?:boolean;settings?:boolean;id?:string;filter?:'all'|'favorites';nonce:number}
 +export interface PetLife {affection:number;energy:number;sleeping:boolean;serial:number;action:string;message:string}
-+export interface PetState {paused?:boolean;follow?:boolean;festive?:boolean;routine?:{drink:number;stretch:number;focus:number;focusUntil:number};period?:string;decor?:string;packName?:string;frames?:string[];version:string;size:number;motion:boolean;sound:boolean;clickSound:boolean;autoLaunch:boolean;unread:number;enabled:boolean;problem:string;phase:'idle'|'happy';serial:number;mirrored:boolean;panelMode:'recent'|'settings';bubble:string;hidden:boolean;skinKey:string;autonomy:boolean;life:PetLife}
++export interface PetState {walking?:number;habits?:import('../../electron/companion.mjs').Habits;growth?:import('../../electron/companion.mjs').Growth;paused?:boolean;follow?:boolean;festive?:boolean;routine?:{drink:number;stretch:number;focus:number;focusUntil:number};period?:string;decor?:string;packName?:string;frames?:string[];version:string;size:number;motion:boolean;sound:boolean;clickSound:boolean;autoLaunch:boolean;unread:number;enabled:boolean;problem:string;phase:'idle'|'happy';serial:number;mirrored:boolean;panelMode:'recent'|'settings';bubble:string;hidden:boolean;skinKey:string;autonomy:boolean;life:PetLife}
 +export type ViewType = 'captures' | 'dashboard' | 'schedule' | 'tools' | 'settings'
 diff --git a/src/vite-env.d.ts b/src/vite-env.d.ts
-index a246269..05304f7 100644
+index a246269..504ade3 100644
 --- a/src/vite-env.d.ts
 +++ b/src/vite-env.d.ts
 @@ -3 +3 @@
 -import type { ClipboardEntry } from './types'
 +import type { ClipboardEntry, CaptureState, PetState, MainTarget } from './types'
-@@ -5,0 +6,44 @@ interface ElectronAPI {
+@@ -5,0 +6,58 @@ interface ElectronAPI {
++  petOpenTools:()=>void
++  systemTools:(action:'open'|'close'|'status'|'choose'|'forget'|'separate',id?:string,dark?:boolean)=>Promise<import('../electron/tool-policy.mjs').ToolStatus & {result?:string}>
++  placeTool:(slot:{id:string; box:import('./types').Region;dark:boolean}|null)=>void
++  onSystemTools:(listener:(message:string)=>void)=>()=>void
++  onToolBack:(listener:()=>void)=>()=>void
++  recordOpen:()=>Promise<void>
++  basket:(action:'get'|'set'|'next'|'start'|'stop'|'compose'|'latest',ids?:string[])=>Promise<import('./types').BasketState>
++  textIndex:(action:'status'|'stop'|'clear'|'build',ids?:string[])=>Promise<import('./types').IndexProgress>
++  searchOCR:(input:string)=>Promise<string[]>
++  onLibraryTools:(fn:()=>void)=>()=>void
++  pinControl:(mode:string)=>Promise<string>
 +  petGet:()=>Promise<PetState>
 +  petPresetSelect:(id:string)=>Promise<PetState>
 +  petPackChoose:()=>Promise<boolean>
 +  petSkinGet:(action?:string)=>Promise<string|null>
 +  petSkinChoose:()=>Promise<boolean>
 +  petSkinReset:()=>Promise<PetState>
-+  petConfigure:(patch:{follow?:boolean;festive?:boolean;routine?:{drink?:number;stretch?:number;focus?:number};size?:number;motion?:boolean;autonomy?:boolean;sound?:boolean;clickSound?:boolean;autoLaunch?:boolean})=>Promise<PetState>
-+  petInteract:(action:'pat'|'feed'|'play'|'sleep'|'wake'|'land')=>Promise<PetState>
++  petDrop:(data:Uint8Array)=>Promise<void>
++  petLink:()=>Promise<boolean>
++  petCommand:(text:string)=>Promise<string>
++  petConfigure:(patch:{habits?:Partial<import('../electron/companion.mjs').Habits>;follow?:boolean;festive?:boolean;routine?:{drink?:number;stretch?:number;focus?:number};size?:number;motion?:boolean;autonomy?:boolean;sound?:boolean;clickSound?:boolean;autoLaunch?:boolean})=>Promise<PetState>
++  petInteract:(action:'pat'|'feed'|'play'|'sleep'|'wake'|'land'|'rub'|'hug'|'dance'|'spin'|'float'|'leap'|'twirl'|'signature')=>Promise<PetState>
 +  petToggle:()=>Promise<void>
 +  petMenu:()=>void
 +  petRestore:()=>void
@@ -453,15 +582,15 @@ index a246269..05304f7 100644
 +  petPanelClose:()=>void
 +  petQuit:()=>void
 +  petIgnore:(ignore:boolean)=>void
-+  petDragStart:()=>void
-+  petDragEnd:(cancelled?:boolean)=>Promise<{moved:boolean}>
++  petDragStart:(head:boolean)=>void
++  petDragEnd:(cancelled?:boolean)=>Promise<{moved:boolean;rub?:boolean}>
 +  onPetState:(listener:(state:PetState)=>void)=>()=>void
 +  mainTargetGet:()=>Promise<MainTarget>
 +  onMainNavigate:(listener:(target:MainTarget)=>void)=>()=>void
 +  capturesGet:()=>Promise<CaptureState>
 +  capturesThumbnails:(ids:string[])=>Promise<Record<string,string>>
 +  capturesPin:(id:string)=>Promise<boolean>
-+  capturesOCR:(id:string)=>Promise<{text:string;language:string}>
++  capturesOCR:(id:string)=>Promise<{text:string;language:string;boxes?:(import('./types').Region&{text:string})[]}>
 +  capturesDrag:(ids:string[])=>void
 +  capturesDerived:(data:string,stitched:boolean)=>Promise<string>
 +  capturesUsage:()=>Promise<{images:number;thumbnails:number;indexes:number;total:number}>
@@ -469,7 +598,7 @@ index a246269..05304f7 100644
 +  capturesRecent:()=>Promise<{records:CaptureState['records'];total:number}>
 +  capturesImport:()=>Promise<CaptureState>
 +  capturesConfigure:(patch:Partial<CaptureState['settings']>)=>Promise<CaptureState>
-+  capturesUpdate:(ids:string[],patch:{title?:string;favorite?:boolean;deletedAt?:number|null})=>Promise<CaptureState>
++  capturesUpdate:(ids:string[],patch:{folder?:string;tags?:string[];title?:string;favorite?:boolean;deletedAt?:number|null})=>Promise<CaptureState>
 +  capturesImage:(id:string)=>Promise<string>
 +  capturesCopy:(id:string)=>Promise<boolean>
 +  capturesExportLegacy:()=>Promise<{count:number;destination:string}|null>
@@ -479,6 +608,8 @@ index a246269..05304f7 100644
 +  capturesSnipping:()=>Promise<boolean>
 +  capturesTopmost:(enabled:boolean)=>Promise<boolean>
 +  onCapturesChanged:(listener:()=>void)=>()=>void
+@@ -32,0 +91 @@ declare global {
++    recorder:{close:()=>void;roll:(type:'mp4'|'gif')=>void;ended:()=>void;save:(type:'gif'|'mp4',data:Uint8Array)=>Promise<boolean>}
 diff --git a/vite.config.ts b/vite.config.ts
 index 3a0b566..1a1cdab 100644
 --- a/vite.config.ts

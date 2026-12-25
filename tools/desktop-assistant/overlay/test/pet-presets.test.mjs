@@ -6,7 +6,7 @@ import {PET_PRESETS,presetId,animationFor} from '../electron/pet-presets.mjs'
 test('legacy default migrates to animated whale; custom images never resolve as built-in paths',()=>{
   assert.equal(presetId(null),'shenshen');assert.equal(presetId('default'),'shenshen')
   assert.equal(presetId('builtin:classic'),'classic');assert.equal(presetId('builtin:../../secret'),null)
-  assert.equal(presetId('a'.repeat(64)+'.png'),null);assert.equal(PET_PRESETS.length,5)
+  assert.equal(presetId('a'.repeat(64)+'.png'),null);assert.equal(PET_PRESETS.filter(p=>p.kind!=='portrait').length,5)
 })
 test('actual role clips follow interaction, drag and sleep; animation-off always uses idle',()=>{
   assert.equal(animationFor('shenshen',{action:'feed'}),'feed')

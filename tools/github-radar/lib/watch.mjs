@@ -1,3 +1,4 @@
+import {summarizeRelease} from './release-notes.mjs';
 import { getText } from './trending.mjs';
 import { read, write } from './storage.mjs';
 import { favorites } from './reports.mjs';
@@ -79,7 +80,9 @@ async function check(saved, get, force) {
       try {
         const latest=JSON.parse(await get(repo.name,'/releases/latest'));
         if(typeof latest.tag_name!=='string')throw new Error();
-        current.release={tag:latest.tag_name.slice(0,120),publishedAt:latest.published_at};
+        const tag=latest.tag_name.slice(0,120);
+        if(old.release?.tag&&old.release.tag!==tag)current.previousTag=old.release.tag;
+        current.release={tag,publishedAt:latest.published_at,notes:summarizeRelease(latest.body)};
         current.releaseAt=nowISO();
       } catch (error) {
         if (error.status!==404) throw error;

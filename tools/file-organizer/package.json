@@ -1,0 +1,16 @@
+{
+  "name": "little-tools-file-organizer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "按规则批量改名、分类下载目录，核对重复文件并撤销。",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "open": "node server.mjs --open",
+    "test": "node --test test/*.test.mjs"
+  }
+}

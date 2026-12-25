@@ -1,6 +1,6 @@
 {
   "name": "little-tools",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -8,9 +8,11 @@
   "scripts": {
     "start": "node scripts/run-tool.mjs github-radar start",
     "toolbox": "node tools/toolbox/server.mjs --open",
+    "prepare:tools": "node scripts/prepare.mjs",
+    "check:utilities": "node scripts/check-windows.mjs",
     "list": "node scripts/run-tool.mjs",
     "tool": "node scripts/run-tool.mjs",
-    "test": "node --test test/release.test.mjs tools/toolbox/test/toolbox.test.mjs && node scripts/run-tool.mjs github-radar test",
+    "test": "node --test test/release.test.mjs tools/toolbox/test/toolbox.test.mjs tools/toolbox/test/core.test.mjs tools/file-organizer/test/core.test.mjs tools/image-studio/test/core.test.mjs tools/quick-launch/test/core.test.mjs tools/pdf-kit/test/core.test.mjs tools/lan-drop/test/core.test.mjs tools/inspiration/test/core.test.mjs tools/system-widget/test/core.test.mjs && node scripts/run-tool.mjs github-radar test",
     "privacy:check": "node scripts/audit-repository.mjs",
     "release": "node scripts/audit-repository.mjs --release"
   },

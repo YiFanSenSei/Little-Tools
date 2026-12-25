@@ -1,0 +1,11 @@
+[
+  ".env.example",
+  "README.md",
+  "lib/main.mjs",
+  "package.json",
+  "release-files.json",
+  "server.mjs",
+  "test/core.test.mjs",
+  "web/app.js",
+  "启动.cmd"
+]

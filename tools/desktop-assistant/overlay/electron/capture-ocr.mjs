@@ -34,7 +34,20 @@ try {
   try {
     $result = Wait-Operation ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
     $lines = @($result.Lines | ForEach-Object { $_.Text })
-    [Console]::Write((ConvertTo-Json -Compress -InputObject @{language=$engine.RecognizerLanguage.LanguageTag; text=($lines -join [Environment]::NewLine)}))
+    $boxes = @($result.Lines | ForEach-Object {
+      $words = @($_.Words | ForEach-Object {
+        $b=$_.BoundingRect
+        @{x=[int]$b.X;y=[int]$b.Y;width=[int]$b.Width;height=[int]$b.Height}
+      })
+      if($words.Count){
+        $x=($words | ForEach-Object {$_.x} | Measure-Object -Minimum).Minimum
+        $y=($words | ForEach-Object {$_.y} | Measure-Object -Minimum).Minimum
+        $right=($words | ForEach-Object {$_.x+$_.width} | Measure-Object -Maximum).Maximum
+        $bottom=($words | ForEach-Object {$_.y+$_.height} | Measure-Object -Maximum).Maximum
+        @{text=$_.Text;x=$x;y=$y;width=$right-$x;height=$bottom-$y}
+      }
+    })
+    [Console]::Write((ConvertTo-Json -Depth 5 -Compress -InputObject @{language=$engine.RecognizerLanguage.LanguageTag; text=($lines -join [Environment]::NewLine); boxes=$boxes}))
   } finally { $bitmap.Dispose() }
 } finally { $stream.Dispose() }
 `
@@ -51,7 +64,7 @@ export async function recognize(file) {
     if (!['NO_LANGUAGE', 'TOO_LARGE'].includes(result)) {
       const parsed = JSON.parse(result)
       if (typeof parsed.text !== 'string') throw new Error()
-      return { text: parsed.text, language: String(parsed.language || '') }
+      return { text: parsed.text, language: String(parsed.language || ''), boxes:Array.isArray(parsed.boxes)?parsed.boxes:[] }
     }
   } catch {
     throw new Error('本机 OCR 无法运行。请检查原图、Windows 语言包和 PowerShell 权限，也可裁剪后重试。')

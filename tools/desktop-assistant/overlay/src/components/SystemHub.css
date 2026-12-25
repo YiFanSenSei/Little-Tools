@@ -1,0 +1,154 @@
+/* Use the assistant's current theme. The compact grid keeps all twelve tools together. */
+.hub9, .hub9-view {
+  --spot: var(--primary);
+  font: 14px/1.45 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: var(--text-primary);
+  container-type: inline-size;
+  min-width: 0;
+}
+.hub9 {
+  padding: clamp(16px, 2.75vw, 34px);
+  max-width: 1260px;
+  margin-inline: auto;
+}
+.hub9 button, .hub9-view button, .hub9 input {
+  font: inherit;
+  color: inherit;
+}
+:is(.hub9,.hub9-view) button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+:is(.hub9,.hub9-view) button:disabled { opacity: .6; cursor: wait; }
+:is(.hub9,.hub9-view) button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.hub9-head,.hub9-bar,.hub9-controls,.hub9-settings,.hub9-notice,.hub9-sub,
+.hub9-empty,.hub9-session,.hub9-session > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hub9-head h2 { flex: 1; font-size: 24px; letter-spacing: .02em; line-height: 1.2; white-space: nowrap; }
+.hub9-search,button.hub9-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 0 11px;
+  height: 35px;
+  border: 1px solid color-mix(in srgb, var(--text-secondary) 21%, transparent);
+  background: color-mix(in srgb, var(--bg-secondary) 80%, transparent);
+  border-radius: 9px;
+}
+.hub9-search { width: clamp(148px, 30cqw, 270px); }
+.hub9-search input { width: 100%; min-width: 0; background: none; border: 0; outline: none; color: var(--text-primary); }
+.hub9-search input::placeholder { color: var(--text-secondary); }
+.hub9-search:focus-within,button.hub9-btn:hover,button.hub9-btn[aria-expanded=true] {
+  border-color: var(--primary); color: var(--text-primary);
+}
+.hub9 svg,.hub9-bar svg { width: 16px; height: 16px; flex: none; }
+.hub9-sub { margin: 18px 0 10px; justify-content: space-between; }
+.hub9-sub h3, .hub9-session h3 { font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+.hub9-sub :is(button,span),.hub9-session { font-size: 12px; color: var(--text-secondary); }
+.hub9-connect:hover, .hub9-session button:hover { color: var(--primary); }
+.hub9-connected::before, .hub9-connect::before, .hub9-dot {
+  display: inline-block; content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: #56d7a6; margin: 0 7px 2px 0;
+}
+.hub9-connect::before { background: var(--primary); }
+.hub9-dot { position: absolute; top: 13px; right: 12px; margin: 0; }
+.hub9-grid { display: grid; gap: 11px; grid-template-columns: repeat(4, minmax(0,1fr)); }
+button.hub9-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  padding: 14px clamp(11px, 2cqw, 21px) 15px;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid color-mix(in srgb, var(--text-secondary) 12%, transparent);
+  border-radius: 13px;
+  transition: border-color .16s, background-color .16s, translate .16s;
+}
+.hub9-card:hover:not(:disabled),.hub9-card[aria-busy=true] {
+  border-color: color-mix(in srgb, var(--spot) 70%, transparent);
+  background: color-mix(in srgb, var(--spot) 6%, var(--bg-card));
+}
+@media(prefers-reduced-motion:no-preference) {
+  .hub9-card:hover:not(:disabled) { translate: 0 -2px; }
+}
+.hub9-gold { --spot: #ffbd60; }
+.hub9-mint { --spot: #59e0ba; }
+.hub9-coral { --spot: #ff9088; }
+.hub9-blue { --spot: #70bbff; }
+.hub9-violet { --spot: #bca0ff; }
+[data-theme=light] .hub9-card { --spot-light: color-mix(in srgb,var(--spot) 62%,#11213a); }
+.hub9-symbol {
+  width: 35px;
+  height: 35px;
+  background: color-mix(in srgb, var(--spot) 14%, transparent);
+  color: var(--spot-light,var(--spot));
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 10px;
+}
+.hub9-symbol svg { width: 22px; height: 22px; }
+.hub9-title { font-size: 15px; font-weight: 650; letter-spacing: .01em; }
+.hub9-hint { margin-top: 4px; font-size: 12px; color: color-mix(in srgb, var(--text-secondary) 85%, var(--text-primary)); line-height: 1.5; }
+.hub9-notice, .hub9-settings {
+  padding: 11px 14px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-secondary));
+  margin-top: 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.hub9-notice button { text-decoration: underline; text-underline-offset: 3px; }
+.hub9-controls { flex-wrap: wrap; }
+.hub9-settings small { width: 100%; font-size: 12px; color: var(--text-secondary); }
+.hub9-session { margin-top: 20px; flex-wrap: wrap; }
+.hub9-session > div { background: var(--bg-card); border-radius: 8px; padding: 3px 6px; gap: 2px; }
+.hub9-session button { display: flex; align-items: center; padding: 4px; }
+.hub9-session svg { width: 13px; height: 13px; }
+.hub9-empty { padding-block: 15%; justify-content: center; color: var(--text-secondary); flex-wrap: wrap; }
+.hub9-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.hub9-view { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.hub9-view .hub9-notice { border-radius: 0; margin: 0; flex-shrink: 0; }
+.hub9-bar { min-height: 56px; flex-shrink: 0; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+.hub9-bar h2 { min-width: 0; font-size: 16px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub9-bar .hub9-btn { flex-shrink: 0; }
+.hub9-slot { flex: 1; min-height: 0; }
+.main-content:has(.hub9-view) { overflow: hidden; }
+@container (min-width: 940px) {
+  button.hub9-card { min-height: 142px; }
+  .hub9-grid { gap: 16px; }
+  .hub9-hint { font-size: 13px; }
+  .hub9-sub { margin-top: 24px; }
+}
+@container (max-width: 680px) {
+  .hub9-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .hub9-head h2 { font-size: 20px; }
+}
+@container (max-width: 506px) {
+  .hub9-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .hub9-head { flex-wrap: wrap; }
+  .hub9-search { order: 3; width: 100%; }
+  .hub9-bar { gap: 6px; padding-inline: 8px; }
+  .hub9-bar button.hub9-btn { padding-inline: 7px; }
+  .hub9-pop span { display: none; }
+}
+@container (max-width: 286px) {
+  .hub9-grid { grid-template-columns: minmax(0,1fr); }
+  .hub9-sub { flex-wrap: wrap; }
+}
+@media (max-width: 775px) {
+  .app-body:has(.hub9, .hub9-view, .system-tools) .sidebar { width: 58px; }
+  .app-body:has(.hub9, .hub9-view, .system-tools) .nav-item { padding: 11px 0; justify-content: center; }
+  .app-body:has(.hub9, .hub9-view, .system-tools) .nav-icon + span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}

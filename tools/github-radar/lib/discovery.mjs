@@ -71,7 +71,7 @@ export function personalize(report,settings,saved=[],ignored=[]) {
     return {...repo,hidden:hidden.has(repo.name.toLowerCase())};
   }).sort((a,b)=>b.score-a.score||a.rank-b.rank);
   // Favor fresh discoveries and different use cases without changing the official rank.
-  const candidates = repos.filter(r=>!r.hidden&&!r.archived);
+  const candidates = repos.filter(r=>!r.hidden&&!r.archived&&r.trialStatus!=='skip'&&(!settings.suppressSeen||!r.repeat));
   const featured = [], categories = new Set();
   for (const pass of [0,1,2]) {
     for (const repo of candidates) {

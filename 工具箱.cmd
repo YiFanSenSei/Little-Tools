@@ -1,11 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-where node >nul 2>nul
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\bootstrap.ps1" -Tool toolbox
 if errorlevel 1 (
-  echo Please install Node.js 22.21 or newer first.
+  echo Unable to start. Check the message above.
   pause
   exit /b 1
 )
-node tools\toolbox\server.mjs --open
-if errorlevel 1 pause
