@@ -1,0 +1,232 @@
+import { readFile, mkdir, stat, realpath } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { spawn, execFile } from 'node:child_process';
+import { promisify, parseEnv } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { backup, verifyBackup, listBackups, within } from './backup.mjs';
+import { repoStatus, checkUpdate, applyUpdate } from './update.mjs';
+
+const execute=promisify(execFile);
+export const home=fileURLToPath(new URL('../',import.meta.url));
+const toolsRoot=path.resolve(home,'../..');
+const readJson=async file=>JSON.parse(await readFile(file,'utf8'));
+async function optionalEnv(directory) {
+  try{return parseEnv(await readFile(path.join(directory,'.env'),'utf8'));}
+  catch(error){if(error.code==='ENOENT')return {};throw error;}
+}
+const onWindows=process.platform==='win32';
+
+export function nodeReady(version=process.versions.node) {
+  const [major,minor]=version.split('.').map(Number);
+  return major>22||major===22&&minor>=21;
+}
+
+function childEnv(source) {
+  const env={...process.env};
+  for(const key of Object.keys(env)){
+    if(/^(?:TOOLBOX_|RADAR_|LOCAL_RADAR_|LOCAL_DESKTOP_|GITHUB_TOKEN$|GH_TOKEN$|PORT$|CAPTURE_DATA_DIR$|NODE_OPTIONS$|npm_execpath$)/i.test(key))delete env[key];
+  }
+  return {...env,...source};
+}
+
+export async function locations(root=toolsRoot,local=home) {
+  const config=await optionalEnv(local);
+  const registry=await readJson(path.join(root,'tools.json'));
+  const radar=path.resolve(local,config.LOCAL_RADAR_SOURCE||path.join(root,'tools/github-radar'));
+  const desk=path.resolve(local,config.LOCAL_DESKTOP_SOURCE||path.join(root,'tools/desktop-assistant'));
+  const app=config.LOCAL_DESKTOP_SOURCE?desk:path.join(desk,'.runtime/app');
+  const radarEnv=await optionalEnv(radar);
+  const port=Number(radarEnv.PORT||3210);
+  const profile=process.env.APPDATA||path.join(os.homedir(),'.local/share');
+  const deskData=path.resolve(local,config.LOCAL_CAPTURE_DATA_DIR||path.join(profile,'LittleTools','DesktopCapture'));
+  const output=path.resolve(local,config.TOOLBOX_BACKUPS||path.join(profile,'LittleTools','Backups'));
+  if(within(root,output))throw new Error('请将 TOOLBOX_BACKUPS 设置为代码仓库之外的本机目录。');
+  const installation=createHash('sha256').update(await realpath(radar)).digest('hex');
+  const toolboxPort=Number(process.env.TOOLBOX_PORT||config.TOOLBOX_PORT||3200);
+  if(![port,toolboxPort].every(n=>Number.isInteger(n)&&n>=1&&n<=65535)||port===toolboxPort)throw new Error('端口无效或相互冲突，请核对工具箱和拾星的 .env。');
+  if(!Array.isArray(registry)||!registry.every(item=>/^[a-z0-9-]+$/.test(item.id)&&item.path==='tools/'+item.id))throw new Error('工具清单无效。');
+  const deskManifest=await readJson(path.join(desk,'package.json'));
+  const radarManifest=await readJson(path.join(radar,'package.json'));
+  const packed=path.join(app,'build-output','pet-'+deskManifest.version,'win-unpacked','桌面助手.exe');
+  const runtime=path.join(app,'node_modules','electron','dist','electron.exe');
+  return {root,registry,radar,desk,app,packed,runtime,deskData,output,port,toolboxPort,installation,
+    standalone:!!config.LOCAL_DESKTOP_SOURCE,radarData:path.resolve(radar,radarEnv.RADAR_DATA_DIR||'data'),
+    versions:{'github-radar':radarManifest.version,'desktop-assistant':deskManifest.version}};
+}
+
+async function health(port) {
+  const url='http://127.0.0.1:'+port+'/api/health';
+  const res=await fetch(url,{signal:AbortSignal.timeout(1800),redirect:'error'});
+  if (!res.ok)throw new Error('服务不支持状态查询。');
+  const state=await res.json();
+  if (state.app!=='github-radar'||typeof state.version!=='string')throw new Error('拾星端口被占用。');
+  return state;
+}
+
+export async function radarStatus(port,installation) {
+  try{
+    const info=await health(port);
+    if(installation!==info.installation)return {status:'other'};
+    return {status:'running',version:info.version,weekly:!!info.weekly,next:info.next,
+      systemTask:!!info.systemTask,canStop:!!info.managed,busy:!!info.busy};
+  }catch(error){
+    if(error.cause?.code==='ECONNREFUSED')return {status:'ready'};
+    return {status:'busy'};
+  }
+}
+
+async function stopRadar(config) {
+  const info=await health(config.port);
+  if(!info.managed||config.installation!==info.installation||!info.token)throw new Error('只可停止此工具箱启动的拾星服务。');
+  if(info.busy)throw new Error('请先等待当前扫描或追踪完成。');
+  const res=await fetch('http://127.0.0.1:'+config.port+'/api/stop',{method:'POST',redirect:'error',
+    signal:AbortSignal.timeout(4000),headers:{'X-Radar-Token':info.token}});
+  if(!res.ok)throw new Error('服务忙碌或已重启，请刷新状态后重试。');
+  await res.json();
+  // Wait for the listener to close and for stale HTTP connections to drain.
+  for(let count=0;count<12;count++){
+    await delay(120);
+    const status=await radarStatus(config.port,config.installation);
+    if(status.status==='ready')return {message:'拾星本机服务已停止。已安装的系统每周任务仍保留。'};
+    if(status.status==='other')break;
+  }
+  throw new Error('已请求退出，端口状态尚未确认，请稍后刷新。');
+}
+
+async function gitVersion() {
+  try{return (await execute('git',['--version'],{windowsHide:true,timeout:4000})).stdout.match(/\d+\.\d+\.\d+/)?.[0]||'已安装';}
+  catch{return '';}
+}
+
+function detached(executable,args,cwd,env) {
+  return new Promise((resolve,reject)=>{
+    const child=spawn(executable,args,{cwd,env,detached:true,windowsHide:true,stdio:'ignore'});
+    child.once('error',()=>reject(new Error('启动失败，请检查文件权限和运行环境。')));
+    child.once('spawn',()=>{child.unref();resolve();});
+  });
+}
+
+export function openLocal(url) {
+  if(!/^http:\/\/127\.0\.0\.1:\d{1,5}\/(?:#settings)?$/.test(url))throw new Error('无效的本地工具地址。');
+  return onWindows?detached('rundll32.exe',['url.dll,FileProtocolHandler',url],home,childEnv()):
+    detached(process.platform==='darwin'?'open':'xdg-open',[url],home,childEnv());
+}
+
+async function startRadar(config,settings) {
+  const url='http://127.0.0.1:'+config.port+'/'+(settings?'#settings':'');
+  const current=await radarStatus(config.port,config.installation);
+  if(current.status==='other')throw new Error('另一个拾星目录正在使用这个端口。请先关闭它，或为不同目录设置不同端口。');
+  if(current.status==='busy')throw new Error('拾星端口被其他应用或较早的版本占用，请确认原窗口已关闭，或调整拾星 .env 文件中的 PORT。');
+  if(current.status==='ready'){
+    await detached(process.execPath,['--env-file-if-exists=.env','server.mjs','--toolbox'],config.radar,childEnv());
+    for(let i=0;i<65;i++){
+      await delay(150);
+      const status=await radarStatus(config.port,config.installation);
+      if(status.status==='running')return {message:'拾星已启动。',url};
+    }
+    throw new Error('未能确认拾星已启动，请在拾星目录运行 npm run doctor。');
+  }
+  if(current.version!==config.versions['github-radar'])throw new Error('旧版拾星正在运行，请先退出旧版，再打开新版本。');
+  return {message:'拾星已在运行。',url};
+}
+
+async function setupDesktop(config) {
+  if(!onWindows)throw new Error('桌面助手需要 Windows。');
+  if(config.standalone){
+    if(!existsSync(config.packed)&&!existsSync(config.runtime))throw new Error('本机桌面助手未安装，请检查自定义位置。');
+    return;
+  }
+  try {
+    await execute(process.execPath,['scripts/run.mjs','ready'],{cwd:config.desk,env:childEnv(),
+      timeout:15*60000,windowsHide:true,maxBuffer:4194304});
+  }catch{throw new Error('安装或构建失败，请检查 Git、npm 和 GitHub 网络，或进入桌面助手目录双击启动脚本查看详情。');}
+}
+
+async function launchDesktop(config,settings) {
+  await setupDesktop(config);
+  const args=settings?['--settings']:[];
+  const env=childEnv({CAPTURE_DATA_DIR:config.deskData});
+  // Recipe downloads always start their verified build. A local standalone
+  // installation may point to its already packaged Windows application.
+  if(config.standalone&&existsSync(config.packed))await detached(config.packed,args,config.app,env);
+  else await detached(config.runtime,['.',...args],config.app,env);
+  return {message:settings?'已请求打开图库设置。':'已请求启动桌面助手，请查看桌宠或托盘图标。'};
+}
+
+export function manager(config) {
+  let checked,job;
+  async function state(){
+    // Take the job snapshot before listing files so a completed operation
+    // is never reported alongside a stale backup list.
+    const snapshot=job && {...job};
+    const [git,repository,radar,backups]=await Promise.all([gitVersion(),repoStatus(config.root),
+      radarStatus(config.port,config.installation),listBackups(config.output).catch(()=>[])]);
+    const ready=(config.standalone&&existsSync(config.packed)) ||
+      [config.runtime,path.join(config.app,'dist/index.html'),path.join(config.app,'dist-electron/main.js')].every(file=>existsSync(file));
+    const items=config.registry.filter(item=>item.id!=='toolbox').map(item=>{
+      const isRadar=item.id==='github-radar';
+      return {id:item.id,name:item.name,version:config.versions[item.id],supported:!!config.versions[item.id],
+        installed:isRadar||item.id==='desktop-assistant'&&ready,port:isRadar?config.port:item.defaultPort};
+    });
+    return {app:'little-tools',node:process.versions.node,nodeReady:nodeReady(),git,windows:onWindows,
+      repository,radar,items,backups,job:snapshot};
+  }
+
+  async function action({type,id,key},notify) {
+    if(type==='check'){
+      checked=await checkUpdate(config.root);
+      return {message:checked.message,canUpdate:!!checked.target,commit:checked.target?.slice(0,9)};
+    }
+    if(type==='update'){
+      const radar=await radarStatus(config.port,config.installation);
+      if(radar.status==='running' && within(config.root,config.radar))throw new Error('请先关闭或停止本仓库运行中的拾星，再更新源码。');
+      const selected=checked;
+      checked=null;
+      return applyUpdate(config.root,selected);
+    }
+    if(type==='verify'){
+      const result=await verifyBackup(config.output,key);
+      return {message:'校验通过，'+result.count+' 个文件与备份清单一致。'};
+    }
+    if(type==='folder'){
+      await mkdir(config.output,{recursive:true});
+      if(!(await stat(config.output)).isDirectory())throw new Error('备份位置不可用。');
+      await detached(onWindows?'explorer.exe':process.platform==='darwin'?'open':'xdg-open',[config.output],home,childEnv());
+      return {message:'已打开本机备份目录。'};
+    }
+    if(!Object.hasOwn(config.versions,id))throw new Error('未知工具。');
+    if(type==='stop'&&id==='github-radar')return stopRadar(config);
+    if(type==='backup'){
+      const saved=await backup(id,id==='github-radar'?config.radarData:config.deskData,config.output,config.root);
+      return {message:'已备份 '+saved.count+' 个文件，共 '+(saved.bytes/1048576).toFixed(2)+' MB。',backup:saved.key};
+    }
+    if(type==='install'&&id==='desktop-assistant'){
+      notify('正在检查上游文件、安装依赖并构建，首次可能需要几分钟。');
+      await setupDesktop(config);
+      return {message:'桌面助手已准备好，可以启动。'};
+    }
+    if(!['start','settings'].includes(type))throw new Error('不支持的操作。');
+    if(id==='github-radar') return startRadar(config,type==='settings');
+    notify('正在核对桌面助手的程序文件。');
+    return launchDesktop(config,type==='settings');
+  }
+  function run(input){
+    if(job?.running)throw Object.assign(new Error('请等待当前操作完成。'),{status:409});
+    if(!input||typeof input.type!=='string'||!['start','stop','settings','install','backup','verify','check','update','folder'].includes(input.type)||
+       (['start','stop','settings','install','backup'].includes(input.type)&&!Object.hasOwn(config.versions,input.id))) {
+      throw Object.assign(new Error('请使用工具箱中的操作。'),{status:400});
+    }
+    job={running:true,message:'正在处理…',nonce:Date.now()};
+    const notify=message=>{job.message=message;};
+    void action(input,notify).then(result=>{job={...job,...result,running:false};},error=>{
+      const message=error.code || error instanceof SyntaxError ? '本地操作失败，请检查文件权限、磁盘空间和数据完整性。':error.message;
+      job={...job,message,running:false,failed:true};
+    });
+    return job.nonce;
+  }
+  return {state,run};
+}

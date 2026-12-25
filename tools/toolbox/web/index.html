@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#133e35">
+  <title>Little Tools · 本地工具箱</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header><div class="wrap"><strong><i>✳</i> Little Tools</strong><span>● 仅在本机运行</span></div></header>
+  <main class="wrap">
+    <section class="heading">
+      <div><p class="eyebrow">MY WORKSPACE</p><h1>我的工具箱</h1>
+        <p>每个工具单独运行，数据保存在各自的本机目录。</p></div>
+      <button id="refresh">刷新状态</button>
+    </section>
+    <div id="tools" aria-live="polite"></div>
+    <div id="notice" role="status">正在读取本机环境…</div>
+    <div class="bottom">
+      <section>
+        <h2>运行环境</h2>
+        <div id="environment"></div>
+        <p class="muted">拾星不需要安装依赖。桌面助手首次组装需要 Windows、Git、npm 和网络。</p>
+      </section>
+      <section>
+        <h2>更新与备份</h2>
+        <p id="repository"></p>
+        <div class="actions">
+          <button id="check" data-run="check">检查源码更新</button><button class="primary" id="apply" data-run="update" hidden>快进更新</button>
+          <a href="https://github.com/YiFanSenSei/Little-Tools" target="_blank" rel="noreferrer">项目主页 ↗</a>
+          <a id="download" href="https://github.com/YiFanSenSei/Little-Tools/archive/refs/heads/main.zip" target="_blank" rel="noreferrer" hidden>下载源码 ZIP ↗</a>
+        </div>
+        <div class="backups">
+          <h3>本机备份</h3><p>备份可能包含截图和文字历史。应用配置密钥及错误日志不纳入备份。请妥善保管本机明文副本。</p>
+          <button data-run="folder">打开备份目录</button>
+          <div id="snapshots"></div>
+        </div>
+      </section>
+    </div>
+    <footer>Little Tools <span>工具箱 1.0 · 关闭此页面不会关闭已启动的工具</span></footer>
+  </main>
+</body></html>

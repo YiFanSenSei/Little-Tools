@@ -3,6 +3,9 @@ const {app,BrowserWindow,ipcMain}=require('electron')
 const assert=require('node:assert/strict')
 const {join}=require('node:path')
 const {mkdir,writeFile}=require('node:fs/promises')
+const {version}=require('../package.json')
+const output=join(__dirname,'..','data','tests','pet-'+process.pid)
+app.setPath('userData',join(output,'profile'))
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required')
 app.whenReady().then(async()=>{
@@ -10,7 +13,7 @@ app.whenReady().then(async()=>{
   let clock=10000
   const windows=[]
   let toggles=0,moved=false,configured=0,exitCode=0
-  const state={size:110,motion:true,sound:false,clickSound:true,autoLaunch:false,unread:0,enabled:true,problem:'',phase:'idle',serial:0,mirrored:false,panelMode:'settings',bubble:'',hidden:false,version:'0.6.1',skinKey:'builtin:shenshen',autonomy:true,life:createPetLife({},1000)}
+  const state={size:110,motion:true,sound:false,clickSound:true,autoLaunch:false,unread:0,enabled:true,problem:'',phase:'idle',serial:0,mirrored:false,panelMode:'settings',bubble:'',hidden:false,version,skinKey:'builtin:shenshen',autonomy:true,life:createPetLife({},1000)}
   const create=async(view,width,height)=>{
     const win=new BrowserWindow({width,height,show:false,frame:false,transparent:true,webPreferences:{preload:join(__dirname,'../dist-electron/preload.js'),contextIsolation:true,sandbox:true,backgroundThrottling:false}})
     windows.push(win)
@@ -27,6 +30,7 @@ app.whenReady().then(async()=>{
     ipcMain.handle('pet-drag-end',(_e,cancelled)=>({moved:moved||cancelled}))
     ipcMain.handle('pet-configure',(_e,patch)=>{Object.assign(state,patch);configured++;for(const win of windows)win.webContents.send('pet-state',state);return state})
     ipcMain.handle('captures-get',()=>({records:[],settings:{enabled:true,textEnabled:false},bytes:0,maxBytes:2*1024**3,warning:null,message:''}))
+    ipcMain.handle('captures-recent',()=>({records:[], total: 0}))
     const pet=await create('pet',134,134)
     await pet.webContents.executeJavaScript(`
       window.__notes=0;
@@ -49,7 +53,7 @@ app.whenReady().then(async()=>{
       const a=sample(),t=v.currentTime;await new Promise(r=>setTimeout(r,700));return {changed:a!==sample(),progress:v.currentTime-t,playing:!v.paused}
     })()`)
     assert.equal(frameChange.changed,true);assert.ok(frameChange.progress>.2);assert.equal(frameChange.playing,true)
-    const output=join(__dirname,'../data/qa-0.6.1');await mkdir(output,{recursive:true});await writeFile(join(output,'pet-click.png'),(await pet.webContents.capturePage()).toPNG())
+    if(process.env.CAPTURE_QA_PREVIEW==='1'){await mkdir(output,{recursive:true});await writeFile(join(output,'pet-click.png'),(await pet.webContents.capturePage()).toPNG())}
     await wait(800)
     assert.equal(await pet.webContents.executeJavaScript('document.querySelectorAll(".pet-sparkles").length'),0)
     moved=true
@@ -70,6 +74,18 @@ app.whenReady().then(async()=>{
     await pet.webContents.executeJavaScript('(async()=>{const v=document.querySelector("video");if(v.loop)throw new Error("Interaction must not loop");v.currentTime=v.duration-.2;await new Promise(r=>v.onseeked=r)})()');await wait(600);assert.equal(await pet.webContents.executeJavaScript('document.querySelector(".pet-real-art").dataset.clip'),'idle')
     const beforeHover={serial:state.life.serial,affection:state.life.affection,toggles,notes:await pet.webContents.executeJavaScript('window.__notes')}
     await pet.webContents.executeJavaScript('(async()=>{for(let i=0;i<100;i++){const b=document.querySelector(".whale-hit");b.dispatchEvent(new PointerEvent("pointermove",{bubbles:true,clientX:30+(i%2)*15,clientY:30,buttons:0}));b.dispatchEvent(new MouseEvent("mousemove",{bubbles:true,clientX:30+(i%2)*15,clientY:30,buttons:0}));await new Promise(r=>setTimeout(r,30))}})()');await wait(300)
+    assert.ok(await pet.webContents.executeJavaScript('document.querySelector(".pet-gaze").style.transform.includes("rotateY")'))
+    async function faceSide(right) {
+      await pet.webContents.executeJavaScript(`(()=>{
+        const el=document.querySelector('.whale-hit'),box=el.getBoundingClientRect()
+        el.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:${right?'box.right-4':'box.left+4'},clientY:box.top+box.height/2}))
+      })()`)
+      await wait(450)
+      const time=await pet.webContents.executeJavaScript('document.querySelector("video").currentTime')
+      assert.ok(right?time>=5.2&&time<=8.1:time>=2.7&&time<=5.3,'The idle animation should face the pointer: '+time)
+    }
+    await faceSide(false)
+    await faceSide(true)
     assert.equal(state.life.serial,beforeHover.serial);assert.equal(state.life.affection,beforeHover.affection);assert.equal(toggles,beforeHover.toggles);assert.equal(await pet.webContents.executeJavaScript('window.__notes'),beforeHover.notes);assert.equal(await pet.webContents.executeJavaScript('document.querySelectorAll(".pet-sparkles").length'),0)
     const panel=await create('pet-panel',364,554)
     await panel.webContents.executeJavaScript('Array.from(document.querySelectorAll("button")).find(x=>x.textContent==="睡一会儿").click()');await wait(100);assert.equal(state.life.sleeping,true);assert.equal(state.enabled,true)
@@ -84,6 +100,6 @@ app.whenReady().then(async()=>{
       assert.equal(await panel.webContents.executeJavaScript('document.querySelector(".pet-gallery .selected").getAttribute("aria-pressed")'),'true')
       if(id!=='classic')assert.equal(await pet.webContents.executeJavaScript('document.querySelector(".pet-real-art").dataset.preset'),id)
     }
-    console.log(JSON.stringify({passed:true,hoverDoesNotInteract:true,frameChange,presetChoices:5,click,dragDoesNotClick:true,mutedClickSilent:true,motionOffRespected:true,settingsToggleWorks:true,singleClickPets:true,doubleClickOpens:true,feedingWorks:true,sleepDoesNotPauseCollection:true}))
+    console.log(JSON.stringify({passed:true,hoverDoesNotInteract:true,directionalGaze:true,frameChange,presetChoices:5,click,dragDoesNotClick:true,mutedClickSilent:true,motionOffRespected:true,settingsToggleWorks:true,singleClickPets:true,doubleClickOpens:true,feedingWorks:true,sleepDoesNotPauseCollection:true}))
   }catch(error){console.error(error);exitCode=1}finally{for(const win of windows)win.destroy();app.exit(exitCode)}
 })

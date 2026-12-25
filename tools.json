@@ -14,6 +14,14 @@
     "runtime": "electron",
     "defaultPort": 3220,
     "binaryAssets": "binary-assets.json",
-    "commands": ["setup", "start", "dev", "build", "pack", "test", "check:interaction", "privacy:check"]
+    "commands": ["setup", "start", "dev", "build", "pack", "test", "check:interaction", "check:storage", "privacy:check"]
+  },
+  {
+    "id": "toolbox",
+    "name": "Little Tools · 本地工具箱",
+    "path": "tools/toolbox",
+    "runtime": "node",
+    "defaultPort": 3200,
+    "commands": ["start", "open", "test"]
   }
 ]

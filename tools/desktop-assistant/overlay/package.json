@@ -1,6 +1,6 @@
 {
   "name": "little-tools-desktop-capture",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "description": "桌面助手 - Desktop Assistant",
   "main": "dist-electron/main.js",
@@ -9,15 +9,18 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "start": "electron .",
-    "test": "node --test test/capture-store.test.mjs test/capture-collector.test.mjs test/pet-geometry.test.mjs test/pet-skin.test.mjs test/clipboard-revision.test.mjs test/pet-life.test.mjs test/pet-presets.test.mjs",
+    "check:interaction": "electron scripts/check-pet-interaction.cjs && electron scripts/check-capture-library.cjs",
+    "test": "node --test test/capture-store.test.mjs test/capture-collector.test.mjs test/pet-geometry.test.mjs test/pet-skin.test.mjs test/clipboard-revision.test.mjs test/pet-life.test.mjs test/pet-presets.test.mjs test/pet-routine.test.mjs",
     "pack": "npm run build && electron-builder --win --dir",
-    "dist": "npm run build && electron-builder --win"
+    "dist": "npm run build && electron-builder --win",
+    "check:storage": "node scripts/check-storage.mjs",
+    "runtime:install": "node node_modules/electron/install.js"
   },
   "build": {
     "appId": "com.littletools.desktopcapture.local",
     "productName": "桌面助手",
     "directories": {
-      "output": "build-output/pet-0.6.1"
+      "output": "build-output/pet-0.7.0"
     },
     "files": [
       "dist/**/*",
@@ -35,25 +38,28 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "桌面助手"
-    }
+    },
+    "electronDist": "node_modules/electron/dist"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@electron/packager": "^20.3.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "typescript": "^5.6.3",
     "vite": "^6.0.3",
     "vite-plugin-electron": "^0.28.8"
   },
   "allowScripts": {
-    "electron@33.4.11": true,
-    "esbuild@0.25.12": true
+    "esbuild@0.25.12": true,
+    "electron-winstaller@5.4.0": false
+  },
+  "engines": {
+    "node": ">=22.21.0"
   }
 }

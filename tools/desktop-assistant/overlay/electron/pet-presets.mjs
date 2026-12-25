@@ -11,14 +11,16 @@ export function animationFor(id,{sleeping=false,held=false,motion=true,action='i
   if(id==='shenshen'){
     if(held)return 'drag'
     if(sleeping)return 'sleep'
+    if(phase==='happy')return 'happy'
+    if(action==='wave')return 'wave'
     if(action==='pat')return serial%2?'pat':'wave'
     if(['feed','play','wake','stretch'].includes(action))return action
-    if(action==='land'||phase==='happy'&&action==='idle')return 'happy'
+    if(action==='land')return 'happy'
     if(action==='doze')return 'sleep'
     return 'idle'
   }
   if(sleeping||action==='doze')return id==='fox'?'lie':'idle'
-  if(held||action==='pat'||action==='wake')return 'swipe'
+  if(held||action==='pat'||action==='wake'||action==='wave')return 'swipe'
   if(action==='play'||action==='feed'||phase==='happy')return 'with_ball'
   return 'idle'
 }

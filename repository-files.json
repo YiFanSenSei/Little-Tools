@@ -1,5 +1,6 @@
 [
   "README.md",
+  "工具箱.cmd",
   "LICENSE",
   "SECURITY.md",
   "CONTRIBUTING.md",
@@ -13,5 +14,6 @@
   "repository-files.json",
   "scripts/run-tool.mjs",
   "scripts/audit-repository.mjs",
+  "test/release.test.mjs",
   ".github/workflows/desktop-assistant.yml"
 ]

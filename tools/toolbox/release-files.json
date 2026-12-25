@@ -1,0 +1,14 @@
+[
+  ".env.example",
+  "README.md",
+  "package.json",
+  "release-files.json",
+  "server.mjs",
+  "lib/backup.mjs",
+  "lib/tools.mjs",
+  "lib/update.mjs",
+  "web/index.html",
+  "web/style.css",
+  "web/app.js",
+  "test/toolbox.test.mjs"
+]

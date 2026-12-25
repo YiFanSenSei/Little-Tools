@@ -1,6 +1,6 @@
 {
   "name": "little-tools-desktop-assistant-recipe",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -13,6 +13,7 @@
     "build": "node scripts/run.mjs build",
     "pack": "node scripts/run.mjs pack",
     "test": "node --test test/setup.test.mjs && node scripts/run.mjs test",
+    "check:storage": "node overlay/scripts/check-storage.mjs",
     "check:interaction": "node scripts/run.mjs interaction",
     "privacy:check": "node scripts/privacy-check.mjs"
   }

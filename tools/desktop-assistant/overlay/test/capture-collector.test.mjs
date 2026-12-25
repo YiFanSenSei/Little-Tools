@@ -61,10 +61,72 @@ test('locked clipboard is retried without consuming the revision; lost helper fa
   assert.deepEqual(images,['new'])
 })
 
+test('a locked clipboard on startup cannot cause a pre-start image to enter the library', async () => {
+  let locked = true, content = 'pre-start'
+  const saved = []
+  const store = { settings: { enabled: true }, add: async png => { saved.push(png.toString()) } }
+  const collector = createCollector({
+    store, readImage() { if (locked) throw new Error('locked'); return picture(content) },
+    onChange() {}, onError(error) { throw error }
+  })
+  assert.throws(() => collector.baseline(), /locked/)
+  locked = false
+  await collector.poll()
+  await collector.poll()
+  assert.deepEqual(saved, [])
+  content = 'new'
+  await collector.poll()
+  assert.deepEqual(saved, ['new'])
+})
+
+test('a disk error also pauses monitoring if the preference cannot be written', async () => {
+  let reads = 0
+  const errors = []
+  const full = async () => { throw new Error('full') }
+  const store = { settings: { enabled: true }, add: full, configure: full }
+  const collector = createCollector({
+    store, readImage() { reads++; return picture('new') },
+    onChange() {}, onError(error) { errors.push(error.message) }
+  })
+  await collector.poll()
+  await collector.poll()
+  assert.equal(store.settings.enabled, false)
+  assert.equal(reads, 1)
+  assert.deepEqual(errors, ['full'])
+})
+
 test('an in-flight save is not re-encoded by overlapping polling ticks',async()=>{
   let release,reads=0
   const done=new Promise(resolve=>{release=resolve})
   const collector=createCollector({store:{settings:{enabled:true},add:async()=>{await done;return {id:'one'}}},readImage:()=>{reads++;return picture('image')},onChange:()=>{},onError:e=>{throw e}})
   const first=collector.poll();await collector.poll();await collector.poll()
   assert.equal(reads,1);release();await first
+})
+
+test('privacy pause suppresses reads and a single snip requires confirmation without enabling monitoring',async()=>{
+  let reads=0,current=picture('before'),allow=false
+  const saved=[],store={settings:{enabled:true,pausedUntil:-1},add:async data=>saved.push(data.toString())}
+  const collector=createCollector({store,readImage:()=>{reads++;return current},confirmOnce:async()=>allow,onError:e=>{throw e},onChange:()=>{}})
+  await collector.poll();assert.equal(reads,0)
+  await collector.armOnce();await collector.poll()
+  current=picture('canceled');await collector.poll()
+  assert.deepEqual(saved,[])
+  allow=true;await collector.armOnce();current=picture('explicit');await collector.poll()
+  current=picture('private');await collector.poll()
+  assert.deepEqual(saved,['explicit']);assert.equal(store.settings.pausedUntil,-1)
+  await collector.armOnce();collector.cancelOnce();current=picture('also private');await collector.poll()
+  assert.deepEqual(saved,['explicit'])
+})
+
+test('canceling a pending baseline cannot arm a later private clipboard read',async()=>{
+  let accept,reads=0
+  const pending=new Promise(resolve=>{accept=resolve})
+  const collector=createCollector({store:{settings:{enabled:false}},readImage:()=>{reads++;return pending},
+    onError:error=>{throw error},onChange:()=>{}})
+  const operation=collector.armOnce()
+  collector.cancelOnce()
+  accept(picture('startup'))
+  await operation
+  await collector.poll()
+  assert.equal(reads,1)
 })

@@ -5,7 +5,7 @@ const files=import.meta.glob('../assets/pets/**/*.{webm,gif,png}',{eager:true,qu
 const asset=(folder:string,name:string)=>files['../assets/pets/'+folder+'/'+name]
 export {PET_PRESETS,presetId}
 
-export interface ArtView {held?:boolean;action?:string;serial?:number;phase?:string;sleeping?:boolean;motion?:boolean}
+export interface ArtView {gaze?:number;held?:boolean;action?:string;serial?:number;phase?:string;sleeping?:boolean;motion?:boolean}
 export function PetArtwork({skinKey,customSrc,view={},preview=false}:{skinKey?:string;customSrc?:string;view?:ArtView;preview?:boolean}){
   const id=presetId(skinKey),preset=PET_PRESETS.find(p=>p.id===id),video=useRef<HTMLVideoElement|null>(null)
   const [done,setDone]=useState(''),[failed,setFailed]=useState('')
@@ -19,6 +19,20 @@ export function PetArtwork({skinKey,customSrc,view={},preview=false}:{skinKey?:s
     if(view.motion===false)element.pause();else void element.play().catch(()=>{})
     document.addEventListener('visibilitychange',sync);return()=>document.removeEventListener('visibilitychange',sync)
   },[source,view.motion,token])
+  useEffect(()=>{
+    const element=video.current
+    if(!element || id!=='shenshen' || name!=='idle' || !view.gaze || !view.motion || preview)return
+    // The existing ten-second idle clip turns left and right. Seek only on
+    // direction changes, then allow the natural blink and movement to play.
+    const [start,end]=view.gaze<0?[2.82,5.02]:[5.32,7.68]
+    const follow=()=>{
+      if(document.hidden || element.seeking || !(element.duration>9.8 && element.duration<10.3))return
+      if(element.currentTime<start-.1 || element.currentTime>end)element.currentTime=start
+    }
+    const timer=setTimeout(follow,110)
+    element.addEventListener('timeupdate',follow)
+    return ()=>{clearTimeout(timer);element.removeEventListener('timeupdate',follow)}
+  },[id,name,view.gaze,view.motion,preview,token])
   if(preset?.kind==='video')return <div className="pet-real-art" data-preset={id} data-clip={name}>
     {preview||failed===token?<img className="pet-video-poster" src={asset(preset.folder,'poster.png')||classic} alt={preset.name}/>:<video ref={video} key={source+token} className="pet-webm" src={source} poster={asset(preset.folder,'poster.png')} muted playsInline autoPlay={view.motion!==false} loop={loop} preload="auto" onEnded={()=>setDone(token)} onError={()=>setFailed(token)}/>}
     {failed===token&&!preview&&<span className="pet-art-error">动画加载失败</span>}

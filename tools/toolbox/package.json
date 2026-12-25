@@ -1,0 +1,16 @@
+{
+  "name": "little-tools-toolbox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Little Tools local launcher and maintenance dashboard",
+  "engines": {
+    "node": ">=22.21.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "open": "node server.mjs --open",
+    "test": "node --test test/toolbox.test.mjs"
+  }
+}

@@ -10,8 +10,14 @@ if (Test-Path -LiteralPath $packedExe) {
 } else {
   $target = Join-Path $projectDir 'node_modules\electron\dist\electron.exe'
   $targetArguments = '.'
-  if (-not (Test-Path -LiteralPath $target)) { throw 'Dependencies missing. Run npm ci in the project directory first.' }
   Set-Location -LiteralPath $projectDir
+  if (-not (Test-Path -LiteralPath $target)) {
+    if (-not (Test-Path -LiteralPath (Join-Path $projectDir 'node_modules\electron\install.js'))) {
+      throw 'Dependencies missing. Run npm ci in the project directory first.'
+    }
+    & npm.cmd run runtime:install
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $target)) { throw 'Electron installation failed.' }
+  }
   if (-not (Test-Path -LiteralPath (Join-Path $projectDir 'dist-electron\main.js'))) {
     & npm.cmd run build
     if ($LASTEXITCODE -ne 0) { throw 'Build failed. See the output above.' }

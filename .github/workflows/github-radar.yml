@@ -18,4 +18,5 @@ jobs:
       - run: npm test
       - run: npm run privacy:check
       - run: npm run release
+      - run: npm run release
         working-directory: tools/github-radar

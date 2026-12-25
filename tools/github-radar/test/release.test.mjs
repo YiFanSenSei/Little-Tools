@@ -7,6 +7,14 @@ test('release audit excludes private files and detects synthetic sensitive strin
   assert.ok(forbidden('.env.local'));
   assert.ok(forbidden('preview.png'));
   assert.equal(forbidden('.env.example'),false);
+  assert.equal(forbidden('tools/example/.env.example'),false);
+  for (const name of ['data/.env.example','notes/.env.local','./test.txt','x/../y','a//b','/tmp/file',
+      'mail.txt:stream','src/PRN.txt','file.','folder/.runtime/private','any/desktop.lnk','favorites.json',
+      'report-1234-22.json','guides.json','tracking.json','ignored.json','index.backup.jsonl','hotkey-config.json','pet-skins/face.png','screenshots/a.png','build-output/example.exe']) {
+    assert.equal(forbidden(name), true, name);
+  }
+  assert.ok(findings('export GH_TOKEN='+'sample-value').length);
+  assert.ok(findings('https://'+'sample:password'+'@localhost:7890').length);
   assert.ok(findings('GITHUB_TOKEN='+'sample-secret-value').length);
   assert.ok(findings('ghp_'+'a'.repeat(30)).length);
   assert.ok(findings(['C:', 'Users', 'sample-user', 'project'].join('\\')).length);

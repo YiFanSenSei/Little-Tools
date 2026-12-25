@@ -1,14 +1,134 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#103e33"><title>拾星 · GitHub Radar</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#103e33">
+  <title>拾星 · GitHub Radar</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
 <body>
-<aside class="sidebar"><a class="brand" href="/" aria-label="拾星首页"><span class="brand-mark">✳</span><span>拾星<small>GITHUB RADAR</small></span></a><div class="side-label">你的开源发现站</div><nav><button class="nav active" data-view="discover"><span>◈</span>项目发现</button><button class="nav" data-view="history"><span>◷</span>扫描记录</button><button class="nav" data-view="settings"><span>⚙</span>偏好与计划</button></nav><div class="side-note"><span class="live-dot"></span>本地运行，持续好奇<p>从开源世界的热闹里，<br>拾起值得你留意的星光。</p><a href="https://github.com/trending" target="_blank" rel="noopener noreferrer">前往 GitHub Trending ↗</a></div><div class="side-foot">为下一次灵感，留一点空间。</div></aside>
-<main><header><div class="breadcrumb">工作台 <span>/</span> <span id="page-label">项目发现</span></div><span class="local-badge">● LOCAL WORKSPACE</span></header>
-<section id="discover" class="view"><div class="hero"><div><div class="eyebrow">LESS SCROLLING. MORE DISCOVERING.</div><h1>下一件有意思的事，<br><em>也许就在这里。</em></h1><p>看看 GitHub 正在发生什么，找到值得收藏与动手的项目。</p></div><div class="hero-glyph" aria-hidden="true">✳<span>KEEP<br>EXPLORING</span></div></div>
-<div class="scan-bar"><div><span class="pulse"></span><strong id="run-label">每周一次，自动拾星</strong><small id="schedule-summary">每周一 09:00 · 北京时间</small></div><div class="scan-controls"><label class="sr-only" for="period">榜单周期</label><select id="period"><option value="weekly">本周 Trending</option><option value="daily">今日 Trending</option><option value="monthly">本月 Trending</option></select><button class="primary" id="scan-button">↻ 立即扫描</button></div></div>
-<div id="status" role="status" aria-live="polite"></div>
-<div class="stats"><div><span>本期发现</span><strong id="stat-count">—</strong><small>个热门开源项目</small></div><div><span>兴趣命中</span><strong id="stat-match">—</strong><small>个项目与你相关</small></div><div><span>本期新增 Star</span><strong id="stat-stars">—</strong><small>来自榜单公开数据</small></div><div><span>最近一次扫描</span><strong class="date-stat" id="stat-date">尚未扫描</strong><small id="stat-period">等待第一次发现</small></div></div>
-<div class="section-title"><div><div class="eyebrow">THE DISCOVERY FEED</div><h2>值得看看的项目 <span id="result-count"></span></h2></div><button class="text-button" id="export-button">导出本期 Markdown ↗</button></div>
-<div class="filters"><div class="chips" id="categories"></div><label class="search"><span>⌕</span><input id="search" type="search" placeholder="搜索名称、描述或语言" aria-label="搜索项目"></label><select id="sort" aria-label="排序"><option value="score">推荐优先</option><option value="gained">新增 Star 优先</option><option value="rank">榜单排名</option></select></div><div id="cards" class="cards"></div><div id="report-note" class="report-note"></div></section>
-<section id="history" class="view" hidden><div class="eyebrow">YOUR DISCOVERY JOURNAL</div><h1>每一次发现，都有迹可循。</h1><p class="muted">打开历史报告，回看当时的榜单与推荐理由。最多展示最近 100 次扫描。</p><div id="history-list"></div></section>
-<section id="settings" class="view" hidden><div class="eyebrow">MAKE IT YOURS</div><h1>让发现更合你的心意。</h1><form id="settings-form" class="settings-panel"><h2>你的兴趣</h2><p>输入关键词，用逗号分隔。匹配项目名称、英文描述与 GitHub 主题，英文关键词通常更有效。</p><label for="interests">兴趣关键词</label><input id="interests" placeholder="AI, developer, productivity"><small>最多 15 个。保存后，下次扫描会使用新的偏好。</small><hr><h2>每周自动扫描</h2><label class="toggle-row"><input type="checkbox" id="weekly-enabled">启用每周扫描 · 每周一 09:00（北京时间）</label><p id="task-status"></p><p>网页关闭后，由 Windows 任务计划程序执行。电脑关机或未登录期间不能运行；错过的任务会在电脑启动且用户登录后补跑。打开本应用时也会检查是否需要补跑。</p><p>安装任务：双击项目中的「安装每周任务.cmd」。暂停后，已安装任务会读取此开关并跳过扫描。</p><button class="primary" type="submit">保存偏好</button><span id="save-status" role="status"></span></form><div class="method-panel"><h2>推荐是怎么来的？</h2><p>直接读取 GitHub Trending，使用公开描述和主题进行规则分类，结合新增 Star、累计 Star、增长比例和你的兴趣排序。最高 100 分，仅供发现参考；没有调用付费 AI，也没有运行或审计这些项目。每次最多补充前 12 个仓库的许可证和维护信息。</p><p>数据保存在项目 data 目录。网络错误不会覆盖上次成功结果。</p></div></section>
-<footer><span>✳ 拾星 GITHUB RADAR</span><span>保持好奇，认真挑选。 · 数据来自 GitHub</span></footer></main></body></html>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="拾星首页"><span class="brand-mark">✳</span><span>拾星<small>GITHUB RADAR</small></span></a>
+    <div class="side-label">你的开源发现站</div>
+    <nav aria-label="主要功能">
+      <button class="nav active" data-view="discover" aria-current="page"><span>◈</span>项目发现</button>
+      <button class="nav" data-view="favorites"><span>☆</span>我的收藏<small id="favorites-count">0</small></button>
+      <button class="nav" data-view="history"><span>◷</span>扫描记录</button>
+      <button class="nav" data-view="settings"><span>⚙</span>偏好与计划</button>
+    </nav>
+    <div class="side-note"><span class="live-dot"></span>本地运行<p>兴趣、收藏和扫描记录<br>只保存在这台电脑上。</p>
+      <a href="https://github.com/trending" target="_blank" rel="noopener noreferrer">前往 GitHub Trending ↗</a>
+    </div>
+  </aside>
+  <main>
+    <header><div class="breadcrumb">工作台 <span>/</span> <span id="page-label">项目发现</span></div><span class="local-badge">● LOCAL WORKSPACE</span></header>
+    <section id="discover" class="view">
+      <div class="hero">
+        <div><div class="eyebrow">GITHUB TRENDING</div><h1>开源项目发现</h1></div>
+        <div class="scan-controls">
+          <label class="sr-only" for="period">扫描周期</label>
+          <select id="period"><option value="weekly">扫描周榜</option><option value="daily">扫描日榜</option><option value="monthly">扫描月榜</option></select>
+          <button class="primary" id="scan-button" disabled>↻ 立即扫描</button>
+        </div>
+      </div>
+      <div class="scan-bar">
+        <div><span class="pulse"></span><strong id="run-label">每周自动扫描</strong><small id="schedule-summary">每周一 09:00 · 北京时间</small></div>
+        <div id="status" role="status" aria-live="polite">正在连接本地服务…</div>
+      </div>
+      <div id="historical" hidden>
+        <span>正在查看历史报告</span>
+        <button id="back-latest" class="text-button">返回最新报告 ↗</button>
+      </div>
+      <div class="stats">
+        <div><span>本期发现</span><strong id="stat-count">—</strong><small id="stat-period">等待第一次扫描</small></div>
+        <div><span>新上榜</span><strong id="stat-new">—</strong><small id="comparison-label">与上次同周期榜单比较</small></div>
+        <div><span>兴趣命中</span><strong id="stat-match">—</strong><small>按你的关键词匹配</small></div>
+        <div><span>本期新增 Star</span><strong id="stat-stars">—</strong><small>来自榜单公开数据</small></div>
+      </div>
+      <section class="weekly-picks" id="picks" hidden aria-label="本周精选">
+        <div><strong>本周精选</strong><span id="picks-date"></span><button class="text-button" id="export-picks">导出精选周报 ↗</button></div>
+        <div id="pick-list"></div>
+      </section>
+      <div class="section-title">
+        <div><div class="eyebrow" id="stat-date">THE DISCOVERY FEED</div><h2 id="feed-heading">本期项目 <span id="result-count"></span></h2></div>
+        <button class="text-button" id="export-button" disabled>导出本期 Markdown ↗</button>
+      </div>
+      <div class="detail-line"><div id="detail-status" hidden></div>
+        <button class="text-button" id="refill" hidden>补全详情</button>
+      </div>
+      <p id="favorites-error" class="error" role="alert" hidden></p>
+      <div class="filters">
+        <div class="chips" id="focus-filters" role="group" aria-label="快速筛选"></div>
+        <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜名称、描述、语言或主题" aria-label="搜索项目"></label>
+        <select id="sort" aria-label="排序">
+          <option value="score">推荐优先</option><option value="gained">新增 Star 优先</option>
+          <option value="rank">榜单排名</option><option value="rise">排名涨幅优先</option>
+        </select>
+      </div>
+      <div class="chips" id="categories" role="group" aria-label="项目分类"></div>
+      <div id="cards" class="cards"></div>
+      <div id="report-note" class="report-note"></div>
+    </section>
+    <section id="favorites" class="view" hidden>
+      <div class="eyebrow">SAVED PROJECTS</div>
+      <h1>我的收藏</h1>
+      <p class="muted">项目下榜后仍能在这里找到。卡片保留收藏时的榜单数据，收藏仅保存在本机。</p>
+      <div class="filters">
+        <label class="search"><span aria-hidden="true">⌕</span><input id="favorites-search" type="search" placeholder="搜索收藏" aria-label="搜索收藏"></label>
+        <button id="watch" class="text-button">检查项目动态</button>
+        <button id="export-favorites" class="text-button" disabled>导出全部收藏 Markdown ↗</button>
+      </div>
+      <div id="favorites-status" role="status"></div>
+      <div id="saved-cards" class="cards"></div>
+    </section>
+    <section id="history" class="view" hidden>
+      <div class="eyebrow">SCAN HISTORY</div><h1>扫描记录</h1>
+      <p class="muted">最近 100 次成功扫描。每份报告与此前最近一次相同周期的榜单比较。</p>
+      <div id="history-list"></div>
+    </section>
+    <section id="settings" class="view" hidden>
+      <div class="eyebrow">PREFERENCES</div><h1>偏好与计划</h1>
+      <form id="settings-form" class="settings-panel">
+        <h2>你的兴趣</h2>
+        <p>匹配项目名称、描述与 GitHub 主题。英文关键词通常更有效。</p>
+        <label for="interests">兴趣关键词</label>
+        <input id="interests" placeholder="AI, developer, productivity">
+        <small>用逗号分隔，最多 15 个，每个不超过 40 字。保存后立即更新推荐顺序。</small>
+        <hr><h2>每周自动扫描</h2>
+        <label class="toggle-row"><input type="checkbox" id="weekly-enabled">启用每周扫描（北京时间）</label>
+        <div class="schedule-fields">
+          <label>每周<select id="weekday">
+            <option value="1">星期一</option><option value="2">星期二</option>
+            <option value="3">星期三</option><option value="4">星期四</option>
+            <option value="5">星期五</option><option value="6">星期六</option><option value="0">星期日</option>
+          </select></label>
+          <label>运行时间<input id="weekly-time" required type="time" value="09:00"></label>
+        </div>
+        <p id="task-status"></p>
+        <p>双击「安装每周任务.cmd」注册 Windows 计划任务。错过时，电脑启动且当前用户登录后会补跑。暂停后仍可手动扫描。</p>
+        <button class="primary" type="submit" disabled>保存偏好</button><span id="save-status" role="status"></span>
+      </form>
+      <div class="method-panel">
+        <h2>项目解读</h2>
+        <p id="model-setting"></p>
+        <p>默认使用免费规则。按需读取公开 README，仅缓存解读和少量原文。启用可选模型请在本机 .env 配置 RADAR_MODEL_URL 和 RADAR_MODEL_NAME，密钥仅填 RADAR_MODEL_KEY，重启拾星生效。</p>
+        <h2>已隐藏项目</h2>
+        <div id="ignored-list"></div>
+      </div>
+      <div class="method-panel">
+        <h2>推荐是怎么来的？</h2>
+        <p>拾星读取 GitHub Trending，按描述和主题分类，结合新增 Star、累计 Star、增长比例和兴趣匹配评分，最高 100 分。排名变化以 GitHub 榜单原始名次为准。</p>
+        <p>每批最多补充 12 个仓库的详情。限流后按恢复时间重试，页面关闭后在服务运行期间继续。系统周任务可保留最多 90 分钟的本次续查窗口。收藏和隐藏项目的分类、主题会影响排序，最多增减 11 分。评分仅供筛选，项目未经过试用或安全审计。</p>
+      </div>
+    </section>
+    <footer><span>✳ 拾星 GITHUB RADAR</span><span>数据来自 GitHub · 时间均为北京时间</span></footer>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="guide-header"><strong id="guide-title">项目教程</strong><button id="guide-close" aria-label="关闭教程">关闭 ×</button></div>
+    <div id="guide-body" aria-live="polite"></div>
+    <div id="guide-actions"></div>
+  </dialog>
+</body>
+</html>
