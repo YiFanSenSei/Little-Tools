@@ -317,6 +317,10 @@ app
       const server = createServer(api);
       await open(server);
       await until('document.querySelectorAll("#tools article").length===9');
+      assert.equal(
+        await js('document.querySelector("#toolbox-version").textContent.trim()'),
+        require('../tools/toolbox/package.json').version
+      );
       await check('toolbox-home');
       await click('#meter');
       await until('document.querySelectorAll("#stats tr").length===11');

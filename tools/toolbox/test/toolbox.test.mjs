@@ -191,7 +191,9 @@ test('HTTP requires valid local host, origin and private session header before s
   const url = 'http://127.0.0.1:' + server.address().port;
   const response = await fetch(url + '/api/state');
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  const { key } = await response.json();
+  const { key, toolboxVersion } = await response.json();
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(toolboxVersion, manifest.version);
   const run = (headers, body = '{}') => fetch(url + '/api/run', { method: 'POST', headers, body });
   assert.equal((await run({})).status, 403);
   assert.equal((await run({ 'X-Toolbox-Key': key, Origin: 'https://example.com' })).status, 403);

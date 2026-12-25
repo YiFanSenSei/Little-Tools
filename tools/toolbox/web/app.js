@@ -101,6 +101,7 @@ function filter() {
     control.disabled = busy || !!state.job?.running;
 }
 function render() {
+  $('#toolbox-version').textContent = state.toolboxVersion ? ' ' + state.toolboxVersion : '';
   $('#native').hidden = !state.windows || !!window.localWindow;
   $('#native').textContent = state.native ? '打开独立窗口' : '安装独立窗口';
   $('#environment').innerHTML = [

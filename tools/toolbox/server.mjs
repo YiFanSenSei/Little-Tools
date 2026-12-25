@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { openWindow } from '../../shared/local.mjs';
+import toolbox from './package.json' with { type: 'json' };
 import { locations, manager } from './lib/tools.mjs';
 
 const assets = new Map([
@@ -42,7 +43,7 @@ export function createServer(service) {
         return res.end(bytes);
       }
       if (req.method === 'GET' && req.url === '/api/state')
-        return reply(200, { ...(await service.state()), key });
+        return reply(200, { ...(await service.state()), toolboxVersion: toolbox.version, key });
       if (
         req.method === 'POST' &&
         ['/api/run', '/api/usage', '/api/preview', '/api/quit'].includes(req.url)
