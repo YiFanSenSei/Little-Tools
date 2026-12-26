@@ -57,7 +57,7 @@ const specs: Record<string, string[]> = {
   'omni-search': ['应用、笔记、文件和截图', 'search', 'blue', '全局搜索 查找'],
   'long-shot': ['滚动拼接网页和对话', 'scroll', 'violet', '截屏 长图 滚屏'],
   'color-pick': ['放大取样，复制色值', 'color', 'mint', '颜色 吸管 拾色 HEX RGB'],
-  'screen-text': ['框选识字与翻译', 'lang', 'blue', '外语 OCR 英文'],
+  'screen-text': ['图片识字与离线翻译', 'lang', 'blue', '外语 OCR 英文 文字识别 提取文字 图片转文字 识别文字'],
   cutout: ['本机抠图与边缘修整', 'cut', 'coral', '去底 透明 PNG'],
   'media-lab': ['图片、音频与视频互转', 'play', 'violet', '转码 MP4 音画'],
   tomato: ['专注统计与休息提醒', 'timer', 'coral', '计时 学习'],

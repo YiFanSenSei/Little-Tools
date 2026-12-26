@@ -2,7 +2,7 @@ import { BrowserWindow, ipcMain, nativeImage, screen } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { privacyPaused, type CaptureStore } from './capture-store.mjs'
-import { recognize } from './capture-ocr.mjs'
+import { recognize, type OcrMode, type OcrRegion } from './capture-ocr.mjs'
 
 const pins = new Map<BrowserWindow, string>()
 const muted = new Set<BrowserWindow>()
@@ -18,9 +18,9 @@ export function silencePins(quiet: boolean) {
       }
 }
 export function pinControl(mode: 'toggle' | 'unlock') {
-  const list = [...pins.keys()].filter(w => !w.isDestroyed())
+  const list = [...pins.keys()].filter((w) => !w.isDestroyed())
   if (!list.length) return '暂无贴图。'
-  const hide = mode === 'toggle' && list.some(w => w.isVisible())
+  const hide = mode === 'toggle' && list.some((w) => w.isVisible())
   for (const w of list) {
     if (mode === 'unlock') {
       w.setIgnoreMouseEvents(false)
@@ -46,7 +46,8 @@ body:hover .pin-tools,.pin-tools:focus-within,body:hover button,button:focus-vis
 export function registerCaptureTools(
   store: CaptureStore,
   saved: (id: string) => void,
-  problem: (s: string) => void
+  problem: (s: string) => void,
+  main: () => BrowserWindow | null
 ) {
   ipcMain.handle('pin-control', (_e, mode) => pinControl(mode === 'unlock' ? 'unlock' : 'toggle'))
   ipcMain.on('pin-action', (event, action, value) => {
@@ -76,19 +77,38 @@ export function registerCaptureTools(
       w.setBounds({ x, y, width, height })
     }
   })
-  let recognizing = false
-  ipcMain.handle('captures-ocr', async (_event, id: string) => {
-    if (privacyPaused(store.settings)) throw Error('隐私已暂停，请先恢复再识别。')
-    if (recognizing) throw new Error('上一张图片正在识别，请稍等。')
-    recognizing = true
+  const requests = new Map<string, AbortController>()
+  function check(event: Electron.IpcMainInvokeEvent) {
+    if (event.sender !== main()?.webContents || event.senderFrame !== event.sender.mainFrame)
+      throw Error('请从桌面助手主窗口识别。')
+  }
+  ipcMain.handle('captures-ocr-cancel', (event, key: string) => {
+    check(event)
+    requests.get(key)?.abort()
+  })
+  ipcMain.handle('captures-ocr', async (event, id: string, mode?: OcrMode, key?: string, region?: OcrRegion) => {
+    check(event)
+    const available = () =>
+      !privacyPaused(store.settings) && store.records.some((r) => r.id === id && !r.deletedAt)
+    if (!available()) throw Error('已隐私暂停或原图已移除。')
+    if (
+      key !== undefined &&
+      (typeof key !== 'string' || !/^[a-z0-9-]{1,72}$/i.test(key) || requests.has(key))
+    )
+      throw Error('识别请求已过期。')
+    const controller = new AbortController()
+    if (key) requests.set(key, controller)
     try {
-      return await recognize(store.imagePath(id))
+      const value = await recognize(store.imagePath(id), '', mode, controller.signal, region)
+      check(event)
+      if (!available() || controller.signal.aborted) throw Error('已停止识别。')
+      return value
     } finally {
-      recognizing = false
+      if (key) requests.delete(key)
     }
   })
   ipcMain.handle('captures-pin', async (_event, id: string) => {
-    const record = store.records.find(item => item.id === id && !item.deletedAt)
+    const record = store.records.find((item) => item.id === id && !item.deletedAt)
     if (!record || !existsSync(store.imagePath(id))) throw new Error('没有找到这张原图。')
     for (const [window, item] of pins) {
       if (item === id && !window.isDestroyed()) {
@@ -124,7 +144,7 @@ export function registerCaptureTools(
     })
     pins.set(pin, id)
     pin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    pin.webContents.on('will-navigate', event => event.preventDefault())
+    pin.webContents.on('will-navigate', (event) => event.preventDefault())
     pin.webContents.on('before-input-event', (event, input) => {
       if (input.key === 'Escape') {
         event.preventDefault()
@@ -141,7 +161,7 @@ export function registerCaptureTools(
       throw new Error('无法打开贴图。')
     }
   })
-  ipcMain.handle('capture-pin-data', async event => {
+  ipcMain.handle('capture-pin-data', async (event) => {
     const pin = BrowserWindow.fromWebContents(event.sender)
     const id = pin && pins.get(pin)
     if (!id) throw new Error('无效的贴图窗口。')
@@ -150,8 +170,8 @@ export function registerCaptureTools(
   ipcMain.on('captures-drag', (event, ids: string[]) => {
     if (!Array.isArray(ids) || ids.length > 48 || ids.length < 1) return
     try {
-      const files = [...new Set(ids)].map(id => {
-        if (!store.records.some(r => r.id === id && !r.deletedAt)) throw new Error()
+      const files = [...new Set(ids)].map((id) => {
+        if (!store.records.some((r) => r.id === id && !r.deletedAt)) throw new Error()
         const path = store.imagePath(id)
         if (!existsSync(path)) throw new Error()
         return path

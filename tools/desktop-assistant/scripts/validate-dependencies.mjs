@@ -23,10 +23,10 @@ const runtimeHashes = {
   '45.8.2-win32-x64': '6c5e608d5ad6aabc47d95d1ff1769187f511c8d25a3c825ea8c06f47a2063391'
 };
 
-export async function verifyRuntimeFile(file, expected) {
+export async function verifyRuntimeFile(file, expected, label = 'Electron binary') {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(file)) hash.update(chunk);
-  if (hash.digest('hex') !== expected) throw new Error('Electron binary checksum mismatch.');
+  if (hash.digest('hex') !== expected) throw new Error(label + ' checksum mismatch.');
 }
 
 // npm's warm cache can hide a changed tarball URL when its old integrity still matches.
@@ -52,6 +52,24 @@ export async function verifyInstalledVersions(appDir, lock) {
   // Bound parallel I/O on Windows, including when the tree is incomplete.
   for (let i = 0; i < entries.length; i += 24) {
     await Promise.all(entries.slice(i, i + 24).map(check));
+  }
+  // npm can leave an apparently current package.json next to a missing
+  // data file. Use the worker's pinned hashes so setup can repair the cache.
+  const model = 'node_modules/@img-text-selection/model-ppocrv6-small';
+  if (lock.packages[model]) {
+    const hashes = JSON.parse(await readFile(path.join(appDir, 'electron/ocr/model-hashes.json'), 'utf8'));
+    for (const name of ['det.onnx', 'rec.onnx', 'dictionary.json']) {
+      const file = path.join(appDir, model, name);
+      if (!(await lstat(file)).isFile()) throw new Error('Invalid OCR model file.');
+      await verifyRuntimeFile(file, hashes[name], 'OCR ' + name);
+    }
+  }
+  if (process.platform === 'win32' && lock.packages['node_modules/onnxruntime-node']) {
+    const runtime = path.join(appDir, 'node_modules/onnxruntime-node/bin/napi-v6/win32', process.arch);
+    for (const name of ['onnxruntime_binding.node', 'onnxruntime.dll', 'DirectML.dll', 'dxcompiler.dll']) {
+      const stat = await lstat(path.join(runtime, name));
+      if (!stat.isFile() || !stat.size) throw new Error('Missing or damaged OCR runtime component: ' + name);
+    }
   }
   if (lock.packages['node_modules/electron']) {
     const executable = electronExecutable(appDir);

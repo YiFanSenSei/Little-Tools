@@ -1,5 +1,5 @@
 diff --git a/electron/main.ts b/electron/main.ts
-index af20d75..3687b6a 100644
+index af20d75..fc3b6c1 100644
 --- a/electron/main.ts
 +++ b/electron/main.ts
 @@ -1,4 +1,31 @@
@@ -219,7 +219,7 @@ index af20d75..3687b6a 100644
 @@ -323,0 +377,6 @@ app.whenReady().then(async () => {
 +  if (!singleInstance) return
 +  onLibraryTarget(target=>{mainTarget=target;showMainWindow();mainWindow?.webContents.send('main-navigate',target)})
-+  await startCaptures()
++  await startCaptures(()=>mainWindow)
 +  registerRecorder(()=>mainWindow)
 +  registerRegions(()=>mainWindow)
 +  registerToolHost(()=>mainWindow)
@@ -327,13 +327,13 @@ index af20d75..3687b6a 100644
 @@ -477,0 +565 @@ ipcMain.handle('file-search', async (_event, query: string) => {
 +    fileMatches=new Set(results.map(row=>row.path))
 diff --git a/electron/preload.ts b/electron/preload.ts
-index b5bbe68..adf66e8 100644
+index b5bbe68..17e1bc0 100644
 --- a/electron/preload.ts
 +++ b/electron/preload.ts
 @@ -1 +1 @@
 -import { contextBridge, ipcRenderer } from 'electron'
 +import { contextBridge, ipcRenderer, webUtils } from 'electron'
-@@ -3 +3,94 @@ import { contextBridge, ipcRenderer } from 'electron'
+@@ -3 +3,95 @@ import { contextBridge, ipcRenderer } from 'electron'
 -contextBridge.exposeInMainWorld('electronAPI', {
 +// Isolated preload signal for short movements. No timer or rAF runs while
 +// parked. Overlapping motions and late stop messages use different IDs.
@@ -418,7 +418,8 @@ index b5bbe68..adf66e8 100644
 +    ipcRenderer.on('language-progress',report)
 +    return ()=>ipcRenderer.removeListener('language-progress',report)
 +  },
-+  imageOCR:(bytes:Uint8Array,lang:string)=>ipcRenderer.invoke('work-ocr',bytes,lang),
++  imageOCR:(bytes:Uint8Array,lang:string,mode?:string)=>ipcRenderer.invoke('work-ocr',bytes,lang,mode),
++  cancelImageOCR:()=>ipcRenderer.invoke('work-ocr-cancel'),
 +  workSave:(format:string,bytes:Uint8Array)=>ipcRenderer.invoke('work-save',format,bytes),
 +  imageInbox:(target:string,key:string)=>ipcRenderer.invoke('image-inbox',target,key),
 +  groups:(action:string,input?:unknown)=>ipcRenderer.invoke('capture-groups',action,input),
@@ -429,7 +430,7 @@ index b5bbe68..adf66e8 100644
 +    ipcRenderer.on('shelf-change',handle)
 +    return ()=>ipcRenderer.removeListener('shelf-change',handle)
 +  },
-@@ -8,0 +102,60 @@ contextBridge.exposeInMainWorld('electronAPI', {
+@@ -8,0 +103,61 @@ contextBridge.exposeInMainWorld('electronAPI', {
 +  petGet:()=>ipcRenderer.invoke('pet-get'),
 +  petPresetSelect:(id:string)=>ipcRenderer.invoke('pet-preset-select',id),
 +  petPackChoose:()=>ipcRenderer.invoke('pet-pack-choose'),
@@ -472,7 +473,8 @@ index b5bbe68..adf66e8 100644
 +  capturesGet: () => ipcRenderer.invoke('captures-get'),
 +  capturesThumbnails:(ids:string[]) => ipcRenderer.invoke('captures-thumbnails',ids),
 +  capturesPin:(id:string) => ipcRenderer.invoke('captures-pin',id),
-+  capturesOCR:(id:string) => ipcRenderer.invoke('captures-ocr',id),
++  capturesOCR:(id:string,mode?:string,request?:string,region?:import('./capture-ocr.mjs').OcrRegion) => ipcRenderer.invoke('captures-ocr',id,mode,request,region),
++  cancelCaptureOCR:(request:string) => ipcRenderer.invoke('captures-ocr-cancel',request),
 +  capturesDrag:(ids:string[]) => ipcRenderer.send('captures-drag',ids),
 +  capturesDerived:(data:string,stitched:boolean) => ipcRenderer.invoke('captures-derived',data,stitched),
 +  capturesUsage:() => ipcRenderer.invoke('captures-usage'),
@@ -490,7 +492,7 @@ index b5bbe68..adf66e8 100644
 +  capturesSnipping: () => ipcRenderer.invoke('captures-snipping'),
 +  capturesTopmost: (enabled:boolean) => ipcRenderer.invoke('captures-topmost',enabled),
 +  onCapturesChanged: (listener:()=>void) => { const handler=()=>listener();ipcRenderer.on('captures-changed',handler);return ()=>ipcRenderer.removeListener('captures-changed',handler) },
-@@ -20,0 +174,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
+@@ -20,0 +176,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
 +  petOpenTools: () => ipcRenderer.send('pet-open-tools'),
 +  systemTools: (action:string, id?:string, dark=true, ticket?:string) => ipcRenderer.invoke('system-tools', action, id, dark, ticket),
 +  placeTool: (slot:unknown) => ipcRenderer.send('system-tools-place', slot),
@@ -687,13 +689,13 @@ index d4093b3..bf9d80a 100644
 +export interface PetState {pose?:string;eco?:boolean;clothes?:string;buddyAction?:string;buddySerial?:number;buddyWalking?:number;walking?:number;habits?:import('../../electron/companion.mjs').Habits;growth?:import('../../electron/companion.mjs').Growth;paused?:boolean;follow?:boolean;festive?:boolean;routine?:{drink:number;stretch:number;focus:number;focusUntil:number};period?:string;decor?:string;packName?:string;frames?:string[];version:string;size:number;motion:boolean;sound:boolean;clickSound:boolean;autoLaunch:boolean;unread:number;enabled:boolean;problem:string;phase:'idle'|'happy';serial:number;mirrored:boolean;panelMode:'recent'|'settings';bubble:string;hidden:boolean;skinKey:string;autonomy:boolean;life:PetLife}
 +export type ViewType = 'captures' | 'dashboard' | 'schedule' | 'tools' | 'settings'
 diff --git a/src/vite-env.d.ts b/src/vite-env.d.ts
-index a246269..838a171 100644
+index a246269..8714047 100644
 --- a/src/vite-env.d.ts
 +++ b/src/vite-env.d.ts
 @@ -3 +3 @@
 -import type { ClipboardEntry } from './types'
 +import type { ClipboardEntry, CaptureState, PetState, MainTarget } from './types'
-@@ -5,0 +6,80 @@ interface ElectronAPI {
+@@ -5,0 +6,82 @@ interface ElectronAPI {
 +  fileDrop:(files:File[],quiet?:boolean)=>Promise<string>
 +  focusClock:(action:import('../electron/focus.mjs').FocusAction,settings?:{work:number;rest:number})=>Promise<import('../electron/focus.mjs').FocusState>
 +  onFocusFinished:(listener:(data:import('../electron/focus.mjs').FocusState)=>void)=>()=>void
@@ -706,7 +708,8 @@ index a246269..838a171 100644
 +  region:(mode:'color'|'text'|'long',automatic?:boolean)=>Promise<import('./types').RegionResult|null>
 +  language:{(action:'load',id:string):Promise<import('../electron/languages.mjs').ModelFiles>;(action:'status'|'install'|'cancel'|'remove',id?:string):Promise<import('../electron/languages.mjs').LanguageInfo>}
 +  onLanguageProgress:(listener:(done:number,total:number)=>void)=>()=>void
-+  imageOCR:(bytes:Uint8Array,lang:string)=>Promise<{text:string;language:string}>
++  imageOCR:(bytes:Uint8Array,lang:string,mode?:import('../electron/capture-ocr.mjs').OcrMode)=>Promise<Pick<import('../electron/capture-ocr.mjs').OcrResult,'text'|'language'|'engine'|'fallback'|'uncertain'>>
++  cancelImageOCR:()=>Promise<void>
 +  workSave:(format:string,bytes:Uint8Array)=>Promise<boolean>
 +  imageInbox:(target:string,key:string)=>Promise<{name:string;bytes:Uint8Array;type:string;label:string}>
 +  groups:(action:'list'|'save'|'rename'|'replace'|'delete', input?:{key?:string;title?:string;ids?:string[]})=>Promise<import('../electron/workspace.mjs').Group[]>
@@ -756,7 +759,8 @@ index a246269..838a171 100644
 +  capturesGet:()=>Promise<CaptureState>
 +  capturesThumbnails:(ids:string[])=>Promise<Record<string,string>>
 +  capturesPin:(id:string)=>Promise<boolean>
-+  capturesOCR:(id:string)=>Promise<{text:string;language:string;boxes?:(import('./types').Region&{text:string})[]}>
++  capturesOCR:(id:string,mode?:import('../electron/capture-ocr.mjs').OcrMode,request?:string,region?:import('../electron/capture-ocr.mjs').OcrRegion)=>Promise<import('../electron/capture-ocr.mjs').OcrResult>
++  cancelCaptureOCR:(request:string)=>Promise<void>
 +  capturesDrag:(ids:string[])=>void
 +  capturesDerived:(data:string,stitched:boolean)=>Promise<string>
 +  capturesUsage:()=>Promise<{images:number;thumbnails:number;indexes:number;total:number}>
@@ -774,7 +778,7 @@ index a246269..838a171 100644
 +  capturesSnipping:()=>Promise<boolean>
 +  capturesTopmost:(enabled:boolean)=>Promise<boolean>
 +  onCapturesChanged:(listener:()=>void)=>()=>void
-@@ -32,0 +113,9 @@ declare global {
+@@ -32,0 +115,9 @@ declare global {
 +    selection:{
 +      start:()=>Promise<{mode:string;image:Uint8Array;automatic:boolean}>
 +      close:()=>void

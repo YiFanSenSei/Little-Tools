@@ -27,7 +27,7 @@ export async function canvasFrom(blob: Blob, max = 16000000) {
 }
 export async function pngBytes(canvas: HTMLCanvasElement) {
   const blob = await new Promise<Blob>((ok, no) =>
-    canvas.toBlob(b => (b ? ok(b) : no(Error('图片生成失败，请缩小选区。'))), 'image/png')
+    canvas.toBlob((b) => (b ? ok(b) : no(Error('图片生成失败，请缩小选区。'))), 'image/png')
   )
   return new Uint8Array(await blob.arrayBuffer())
 }
@@ -53,7 +53,7 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
     try {
       const old = JSON.parse(localStorage.getItem(historyKey) || '[]')
       return Array.isArray(old)
-        ? old.filter(c => /^#[a-f0-9]{6}$/i.test(c?.hex) && typeof c?.rgb === 'string').slice(0, 24)
+        ? old.filter((c) => /^#[a-f0-9]{6}$/i.test(c?.hex) && typeof c?.rgb === 'string').slice(0, 24)
         : []
     } catch {
       return []
@@ -82,7 +82,7 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
   }
   function saveColor(data: Uint8Array | Uint8ClampedArray | number[]) {
     const c = colorText(data[0], data[1], data[2])
-    saveColors([c, ...values.filter(v => v.hex !== c.hex)].slice(0, 24))
+    saveColors([c, ...values.filter((v) => v.hex !== c.hex)].slice(0, 24))
     hint(c)
     say('已采样 ' + c.hex + '，点击色值复制。')
   }
@@ -142,11 +142,11 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
     lock(true)
     say('')
     try {
-      const photo = await canvasFrom(blob)
+      const photo = await canvasFrom(blob, ocr ? 32_000_000 : undefined)
       if (!live.current) return
       setOrigin(label)
       set(photo)
-      bump(n => n + 1)
+      bump((n) => n + 1)
       seed.current = null
       mask.current = undefined
       undo.current = []
@@ -156,8 +156,11 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
       if (canvas.current) {
         canvas.current.width = photo.width
         canvas.current.height = photo.height
-        pixels.current = photo.getContext('2d')!.getImageData(0, 0, photo.width, photo.height)
-        draw()
+        if (ocr) canvas.current.getContext('2d')!.drawImage(photo, 0, 0)
+        else {
+          pixels.current = photo.getContext('2d')!.getImageData(0, 0, photo.width, photo.height)
+          draw()
+        }
       }
       if (cut) remove(null, true)
       else lock(false)
@@ -177,8 +180,8 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
       lock(true)
       void api
         .imageInbox(id, token)
-        .then(data => load(fromBlob(data.bytes), data.label))
-        .catch(e => {
+        .then((data) => load(fromBlob(data.bytes), data.label))
+        .catch((e) => {
           lock(false)
           say(reason(e))
         })
@@ -189,6 +192,17 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
       engine.current = undefined
     }
   }, [id, token])
+  useEffect(() => {
+    if (!ocr || busy) return
+    const paste = (event: ClipboardEvent) => {
+      const file = Array.from(event.clipboardData?.files || []).find((f) => f.type.startsWith('image/'))
+      if (!file) return
+      event.preventDefault()
+      void load(file, '粘贴的图片')
+    }
+    window.addEventListener('paste', paste)
+    return () => window.removeEventListener('paste', paste)
+  }, [ocr, busy])
   async function select() {
     lock(true)
     try {
@@ -280,12 +294,12 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
     <>
       <section
         className="station10"
-        onDrop={e => {
+        onDrop={(e) => {
           e.preventDefault()
           const f = e.dataTransfer.files[0]
           if (f && !busy) void load(f)
         }}
-        onDragOver={e => e.preventDefault()}
+        onDragOver={(e) => e.preventDefault()}
       >
         <div className="bar10">
           {!cut && (
@@ -300,7 +314,7 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
             type="file"
             accept="image/*"
             disabled={busy}
-            onChange={e => {
+            onChange={(e) => {
               const f = e.target.files?.[0]
               if (f) void load(f)
               e.target.value = ''
@@ -332,7 +346,7 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
               ? '优先去掉与边缘相连的近似背景，适合白底商品、图标和证件照。复杂照片可手动修整。'
               : pick
                 ? '点击屏幕像素或图片上的点取样。按 Esc 取消。'
-                : '框选后自动识别，安装对应语言包后会直接翻译。'}
+                : '框选、拖入或按 Ctrl+V 粘贴图片即可离线识字。安装对应语言包后会自动翻译。'}
           </p>
         )}
         {cut && source && (
@@ -345,7 +359,7 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
                   min="1"
                   max="150"
                   value={tolerance}
-                  onChange={e => threshold(Number(e.target.value))}
+                  onChange={(e) => threshold(Number(e.target.value))}
                 />
                 {tolerance}
               </label>
@@ -356,7 +370,7 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
                   min="0"
                   max="50"
                   value={feather}
-                  onChange={e => soften(Number(e.target.value))}
+                  onChange={(e) => soften(Number(e.target.value))}
                 />
                 {feather}
               </label>
@@ -385,7 +399,7 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
                     min="2"
                     max="140"
                     value={radius}
-                    onChange={e => change(Number(e.target.value))}
+                    onChange={(e) => change(Number(e.target.value))}
                   />
                   {radius}
                 </label>
@@ -457,12 +471,12 @@ export function ImageDesk({ id, token }: { id: string; token?: string }) {
               清空历史
             </button>
           </div>
-          {values.map(c => (
+          {values.map((c) => (
             <div key={c.hex} className="bar10">
               <span className="sample10" style={{ background: c.hex }} />
               <button onClick={() => void copy(c.hex)}>{c.hex}</button>
               <button onClick={() => void copy(c.rgb)}>{c.rgb}</button>
-              <button onClick={() => saveColors(values.filter(v => v.hex !== c.hex))}>移除</button>
+              <button onClick={() => saveColors(values.filter((v) => v.hex !== c.hex))}>移除</button>
             </div>
           ))}
         </section>

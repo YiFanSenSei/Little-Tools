@@ -30,6 +30,7 @@
       "pack",
       "test",
       "check:interaction",
+      "check:ocr",
       "check:storage",
       "privacy:check"
     ]

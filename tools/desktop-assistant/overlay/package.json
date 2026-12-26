@@ -1,6 +1,6 @@
 {
   "name": "little-tools-desktop-capture",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "桌面助手 - Desktop Assistant",
   "main": "dist-electron/main.js",
@@ -10,17 +10,18 @@
     "preview": "vite preview",
     "start": "electron .",
     "check:interaction": "electron scripts/check-pet-interaction.cjs && electron scripts/check-capture-library.cjs && electron scripts/check-recording.cjs && electron scripts/check-system-tools.cjs && electron scripts/check-media.cjs",
-    "test": "node --test test/capture-store.test.mjs test/capture-collector.test.mjs test/pet-geometry.test.mjs test/pet-skin.test.mjs test/clipboard-revision.test.mjs test/pet-life.test.mjs test/pet-presets.test.mjs test/pet-routine.test.mjs test/workspace.test.mjs test/tool-policy.test.mjs test/portrait-motion.test.mjs test/pet-motion.test.mjs test/workbench.test.mjs",
+    "test": "node --test test/capture-store.test.mjs test/capture-collector.test.mjs test/pet-geometry.test.mjs test/pet-skin.test.mjs test/clipboard-revision.test.mjs test/pet-life.test.mjs test/pet-presets.test.mjs test/pet-routine.test.mjs test/workspace.test.mjs test/tool-policy.test.mjs test/portrait-motion.test.mjs test/pet-motion.test.mjs test/workbench.test.mjs test/ocr.test.mjs",
     "pack": "npm run build && electron-builder --win --dir",
     "dist": "npm run build && electron-builder --win",
     "check:storage": "node scripts/check-storage.mjs",
-    "runtime:install": "node node_modules/electron/install.js"
+    "runtime:install": "node node_modules/electron/install.js",
+    "check:ocr": "electron scripts/check-system-tools.cjs --ocr"
   },
   "build": {
     "appId": "com.littletools.desktopcapture.local",
     "productName": "桌面助手",
     "directories": {
-      "output": "build-output/pet-1.1.1"
+      "output": "build-output/pet-1.2.0"
     },
     "files": [
       "dist/**/*",
@@ -39,7 +40,55 @@
       "createDesktopShortcut": true,
       "shortcutName": "桌面助手"
     },
-    "electronDist": "node_modules/electron/dist"
+    "electronDist": "node_modules/electron/dist",
+    "extraResources": [
+      {
+        "from": "electron/ocr",
+        "to": "local-ocr",
+        "filter": [
+          "*.cjs",
+          "model-hashes.json"
+        ]
+      },
+      {
+        "from": "node_modules/onnxruntime-node",
+        "to": "local-ocr/node_modules/onnxruntime-node",
+        "filter": [
+          "package.json",
+          "dist/*.js",
+          "bin/napi-v6/win32/${arch}/*"
+        ]
+      },
+      {
+        "from": "node_modules/onnxruntime-common",
+        "to": "local-ocr/node_modules/onnxruntime-common",
+        "filter": [
+          "package.json",
+          "dist/cjs/**/*.js",
+          "dist/cjs/package.json"
+        ]
+      },
+      {
+        "from": "node_modules/pngjs",
+        "to": "local-ocr/node_modules/pngjs",
+        "filter": [
+          "package.json",
+          "lib/**/*.js",
+          "LICENSE"
+        ]
+      },
+      {
+        "from": "node_modules/@img-text-selection/model-ppocrv6-small",
+        "to": "local-ocr/node_modules/@img-text-selection/model-ppocrv6-small",
+        "filter": [
+          "package.json",
+          "det.onnx",
+          "rec.onnx",
+          "dictionary.json",
+          "LICENSE"
+        ]
+      }
+    ]
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -48,12 +97,15 @@
   "devDependencies": {
     "@browsermt/bergamot-translator": "0.4.9",
     "@ffmpeg/core": "0.12.10",
+    "@img-text-selection/model-ppocrv6-small": "1.1.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "gifenc": "1.0.3",
+    "onnxruntime-node": "1.31.1",
+    "pngjs": "7.0.0",
     "typescript": "^5.6.3",
     "vite": "^6.0.3",
     "vite-plugin-electron": "^0.28.8"

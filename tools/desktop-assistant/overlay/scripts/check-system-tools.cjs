@@ -224,6 +224,8 @@ async function fixture() {
 async function run() {
   await fixture()
   const { js, has, click, call, view, go, win } = await load()
+  if (process.argv.includes('--ocr'))
+    return require('./check-ocr.cjs')({ win, js, until, click, has, output })
   if (process.argv.includes('--demo'))
     return require('./demo-workbench.cjs')({ win, js, until, click, has, output })
   await click('.sidebar-nav .nav-item:nth-child(1)')

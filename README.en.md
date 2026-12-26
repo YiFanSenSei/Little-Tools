@@ -17,6 +17,8 @@ The collection does not enable scheduled scanning, model integration or LAN shar
 
 ## Using Desktop Assistant
 
+Click **识别文字** on a screenshot or paste an image into **系统工具 → 屏幕翻译**. Read Chinese and English locally, zoom and check uncertain lines against the original, then copy your edits. No translation pack is required for text recognition.
+
 ![White Dragon, Chrysanthemum and Star Cat in regular and winter outfits](tools/desktop-assistant/docs/companions.gif)
 
 - Enable collection in **截图收纳**, then use Win + Shift + S. Double-click the pet for recent items. Select **打开桌面助手** to open the full library. Other images copied to the clipboard can also be saved while collection is enabled.

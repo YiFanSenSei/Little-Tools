@@ -28,6 +28,11 @@ export function routeCommand(text) {
     {
       取色: 'color-pick',
       翻译: 'screen-text',
+      文字识别: 'screen-text',
+      识别文字: 'screen-text',
+      图片转文字: 'screen-text',
+      OCR: 'screen-text',
+      ocr: 'screen-text',
       抠图: 'cutout',
       长截图: 'long-shot',
       搜索: 'omni-search',

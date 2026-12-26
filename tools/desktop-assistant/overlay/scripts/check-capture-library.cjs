@@ -32,7 +32,14 @@ app.whenReady().then(async () => {
       assert.ok(ids.length<=24)
       return Object.fromEntries(ids.map(id=>[id,thumbnail]))
     })
-    ipcMain.handle('captures-ocr', () => ({text:'HELLO 12345',language:'en'}))
+    let copiedText = '', canceled = '', waiting
+    ipcMain.handle('clipboard-write', (_event,text) => { copiedText=text })
+    ipcMain.handle('captures-ocr-cancel', (_event,key) => {canceled=key; waiting?.()})
+    ipcMain.handle('captures-ocr', async (_event,_id,mode,key) => {
+      if (mode === 'fine') await new Promise(resolve=>{ waiting=resolve })
+      return {text: canceled===key?'OUTDATED':'HELLO 12345',language:'en',engine:'test',elapsedMs:250,
+        boxes:[{text:'HELLO 12345',x:40,y:70,width:310,height:40,row:0,uncertain:true}]}
+    })
     ipcMain.handle('captures-derived',(_event,data)=>{
       outputSize=nativeImage.createFromDataURL(data).getSize()
       return 'edited'
@@ -145,6 +152,37 @@ app.whenReady().then(async () => {
     assert.equal(pinId,'new')
     await button('识别文字')
     await until('document.querySelector(".ocr-result textarea")?.value === "HELLO 12345"')
+    await until('!!document.querySelector(".ocr-mark")')
+    if (process.env.CAPTURE_QA_PREVIEW === '1') {
+      win.webContents.invalidate()
+      await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})
+    }
+    await screenshot('ocr')
+    await click('.ocr-review')
+    assert.equal(await js('document.querySelector(".ocr-result textarea").selectionEnd'),11)
+    await js('document.querySelector(".ocr-result textarea").setSelectionRange(6,11)')
+    await button('复制选中')
+    await until('document.querySelector(".ocr-result p")?.textContent === "已复制选中文字"')
+    assert.equal(copiedText,'12345')
+    await button('复制全文')
+    await until('document.querySelector(".ocr-result p")?.textContent === "已复制全部文字"')
+    assert.equal(copiedText,'HELLO 12345')
+    await js('(()=>{const e=document.querySelector(".ocr-result textarea"); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(e,"edited");e.dispatchEvent(new Event("input",{bubbles:true}))})()')
+    await until('document.querySelector(".ocr-result textarea")?.value==="edited"')
+    await button('还原')
+    await until('document.querySelector(".ocr-result textarea")?.value==="HELLO 12345"')
+    await js('(()=>{const e=document.querySelector(".ocr-result select");e.value="fine";e.dispatchEvent(new Event("change",{bubbles:true}))})()')
+    await button('重新识别')
+    await until('document.querySelector(".ocr-result")?.getAttribute("aria-busy")==="true"')
+    await click('.ocr-result .ocr-bar button')
+    await until('document.querySelector(".ocr-result p")?.textContent==="已取消识别。"')
+    await wait(80)
+    assert.ok(canceled)
+    assert.equal(await js('document.querySelector(".ocr-result textarea").value'),'HELLO 12345')
+    win.setContentSize(480,650)
+    await screenshot('ocr-narrow')
+    win.setContentSize(1120,780)
+    await button('收起识别')
     await button('标注与裁剪')
     await until('document.querySelector(".studio header span")?.textContent==="800 × 480"')
     const stroke=async()=>{

@@ -17,7 +17,7 @@ export function makeTextIndex(
   root: string,
   options: {
     records: () => CaptureRecord[]
-    recognize: (id: string) => Promise<{ text: string }>
+    recognize: (id: string, signal: AbortSignal) => Promise<{ text: string }>
     paused: () => boolean
     notify: () => void
   }

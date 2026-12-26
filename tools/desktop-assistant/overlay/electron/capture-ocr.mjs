@@ -1,80 +1,178 @@
-import { execFile } from 'node:child_process'
-import { join } from 'node:path'
-import { promisify } from 'node:util'
+import { fork } from 'node:child_process'
+import { recognizeWindows } from './ocr-windows.mjs'
 
-const run = promisify(execFile)
-// The image path is never interpolated into PowerShell source or arguments.
-const script = String.raw`
-$ErrorActionPreference = "Stop"
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
-$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
-$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType=WindowsRuntime]
-$null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType=WindowsRuntime]
-$method = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
-  $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetGenericArguments().Count -eq 1 -and
-  $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation' + [char]96 + '1'
-} | Select-Object -First 1
-function Wait-Operation($operation, [Type] $resultType) {
-  $task = $method.MakeGenericMethod($resultType).Invoke($null, @($operation))
-  return $task.GetAwaiter().GetResult()
+// One process, one image at a time. There is no text cache. Keep the models
+// warm briefly for the next screenshot, then release all native memory.
+let entry,
+  child,
+  idle,
+  active,
+  epoch = 0
+const pending = []
+export function configureOcr(file) {
+  if (entry !== file) stopOcr()
+  entry = file
 }
-$engine = $null
-if ($env:LOCAL_CAPTURE_LANGUAGE) {
-  $null = [Windows.Globalization.Language, Windows.Globalization, ContentType=WindowsRuntime]
-  $language = [Windows.Globalization.Language]::new($env:LOCAL_CAPTURE_LANGUAGE)
-  $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($language)
+function dispose() {
+  clearTimeout(idle)
+  const old = child
+  child = undefined
+  old?.kill()
 }
-if (!$engine) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }
-if (!$engine) { [Console]::Write("NO_LANGUAGE"); exit 0 }
-$file = Wait-Operation ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:LOCAL_CAPTURE_OCR)) ([Windows.Storage.StorageFile])
-$stream = Wait-Operation ($file.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-try {
-  $decoder = Wait-Operation ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-  $limit = [Windows.Media.Ocr.OcrEngine]::MaxImageDimension
-  if ($decoder.PixelWidth -gt $limit -or $decoder.PixelHeight -gt $limit) {
-    [Console]::Write("TOO_LARGE"); exit 0
-  }
-  $bitmap = Wait-Operation ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-  try {
-    $result = Wait-Operation ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
-    $lines = @($result.Lines | ForEach-Object { $_.Text })
-    $boxes = @($result.Lines | ForEach-Object {
-      $words = @($_.Words | ForEach-Object {
-        $b=$_.BoundingRect
-        @{x=[int]$b.X;y=[int]$b.Y;width=[int]$b.Width;height=[int]$b.Height}
-      })
-      if($words.Count){
-        $x=($words | ForEach-Object {$_.x} | Measure-Object -Minimum).Minimum
-        $y=($words | ForEach-Object {$_.y} | Measure-Object -Minimum).Minimum
-        $right=($words | ForEach-Object {$_.x+$_.width} | Measure-Object -Maximum).Maximum
-        $bottom=($words | ForEach-Object {$_.y+$_.height} | Measure-Object -Maximum).Maximum
-        @{text=$_.Text;x=$x;y=$y;width=$right-$x;height=$bottom-$y}
-      }
-    })
-    [Console]::Write((ConvertTo-Json -Depth 5 -Compress -InputObject @{language=$engine.RecognizerLanguage.LanguageTag; text=($lines -join [Environment]::NewLine); boxes=$boxes}))
-  } finally { $bitmap.Dispose() }
-} finally { $stream.Dispose() }
-`
-
-export async function recognize(file, language='') {
-  if (process.platform !== 'win32') throw new Error('本机文字识别需要 Windows 10 或更高版本。')
-  let result
-  try {
-    const powershell = join(process.env.SystemRoot || '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-    const { stdout } = await run(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
-      env: { ...process.env, LOCAL_CAPTURE_OCR: file, LOCAL_CAPTURE_LANGUAGE: ['en-US','zh-Hans-CN'].includes(language)?language:'' }, windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024
-    })
-    result = stdout.trim()
-    if (!['NO_LANGUAGE', 'TOO_LARGE'].includes(result)) {
-      const parsed = JSON.parse(result)
-      if (typeof parsed.text !== 'string') throw new Error()
-      return { text: parsed.text, language: String(parsed.language || ''), boxes:Array.isArray(parsed.boxes)?parsed.boxes:[] }
+const cancelled = () => new Error('已取消识别。')
+const failure = (code) => Object.assign(new Error(code), { code })
+function invoke(job, signal) {
+  return new Promise((resolve, reject) => {
+    clearTimeout(idle)
+    const env = { ELECTRON_RUN_AS_NODE: '1', ORT_DISABLE_TELEMETRY: '1' }
+    for (const [k, v] of Object.entries(process.env)) {
+      if (
+        /^(systemroot|windir|path|temp|tmp|homedrive|homepath|userprofile|localappdata|appdata|processor_architecture|os)$/i.test(
+          k
+        )
+      )
+        env[k] = v
     }
-  } catch {
-    throw new Error('本机 OCR 无法运行。请检查原图、Windows 语言包和 PowerShell 权限，也可裁剪后重试。')
+    const p = (child ??= fork(entry, [], {
+      env,
+      execArgv: [],
+      windowsHide: true,
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    }))
+    let finished = false
+    const timer = setTimeout(() => end('TIMEOUT'), job.mode === 'fine' ? 180000 : 120000)
+    const abort = () => end('ABORT')
+    const error = () => end('ENGINE')
+    const message = (reply) => {
+      if (reply?.error) return end(reply.error)
+      const data = reply?.result
+      if (typeof data?.text !== 'string' || !Array.isArray(data.boxes)) return end('ENGINE')
+      end(null, data)
+    }
+    function end(code, result) {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      signal.removeEventListener('abort', abort)
+      p.off('error', error)
+      p.off('exit', error)
+      p.off('message', message)
+      if (code && child === p) dispose()
+      if (!code && child === p) {
+        idle = setTimeout(dispose, 45000)
+        idle.unref()
+      }
+      if (code) reject(failure(code))
+      else resolve(result)
+    }
+    signal.addEventListener('abort', abort, { once: true })
+    p.once('message', message)
+    p.once('error', error)
+    p.once('exit', error)
+    if (!p.listenerCount('close')) {
+      p.once('close', () => {
+        if (child === p) child = undefined
+      })
+    }
+    try {
+      p.send(job, (err) => {
+        if (err) error()
+      })
+    } catch {
+      error()
+    }
+  })
+}
+async function work(job, signal) {
+  if (job.mode !== 'windows') {
+    try {
+      return await invoke(job, signal)
+    } catch (e) {
+      if (signal.aborted) throw cancelled()
+      if (e.code === 'SIZE' || e.code === 'LIMIT') throw Error('图片过大或文字过多，请分段裁剪后识别。')
+      if (e.code === 'TIMEOUT') throw Error('识别用时过长，请裁剪后重试，或切换到系统识别。')
+      if (e.code === 'REGION') throw Error('选区超出原图，请重新框选。')
+      if (e.code === 'FORMAT') throw Error('请先将图片转换为普通 PNG。')
+      try {
+        const result = await recognizeWindows(job.file, job.language, signal, job.region)
+        return { ...result, fallback: true }
+      } catch {
+        throw Error('离线识别组件和 Windows 识别都未能读取图片。请检查原图或修复桌面助手安装。')
+      }
+    }
   }
-  if (result === 'TOO_LARGE') throw new Error('图片超过系统识别尺寸，请先裁剪需要的区域。')
-  throw new Error('系统未安装可用的 OCR 语言，请在 Windows 语言设置中添加文字识别组件。')
+  return recognizeWindows(job.file, job.language, signal, job.region)
+}
+async function drain() {
+  if (active || !pending.length) return
+  const request = (active = pending.shift())
+  const { job, controller, resolve, reject, detach } = request
+  const start = performance.now(),
+    version = epoch
+  try {
+    const result = await work(job, controller.signal)
+    if (version !== epoch || controller.signal.aborted) throw cancelled()
+    // Map both engines back to original pixels for the preview and highlights.
+    if (job.region) {
+      const { x, y } = job.region
+      result.boxes = result.boxes.map((b) => ({ ...b, x: b.x + x, y: b.y + y }))
+    }
+    resolve({ ...result, elapsedMs: Math.round(performance.now() - start), mode: job.mode })
+  } catch (e) {
+    reject(controller.signal.aborted ? cancelled() : e)
+  } finally {
+    detach()
+    active = undefined
+    void drain()
+  }
+}
+export function recognize(file, language = '', mode = 'auto', signal, region) {
+  if (!entry) return Promise.reject(Error('本机识别尚未就绪。'))
+  if (signal?.aborted) return Promise.reject(cancelled())
+  if (pending.length >= 4) return Promise.reject(Error('识别队列已满，请稍后重试。'))
+  const job = {
+    file,
+    language: ['en-US', 'zh-Hans-CN'].includes(language) ? language : '',
+    mode: ['fine', 'windows'].includes(mode) ? mode : 'auto',
+  }
+  if (region !== undefined) {
+    const { x, y, width, height } = region || {}
+    if (
+      ![x, y, width, height].every(Number.isInteger) ||
+      x < 0 ||
+      y < 0 ||
+      width < 4 ||
+      height < 4 ||
+      x + width > 30000 ||
+      y + height > 30000 ||
+      width * height > 32000000
+    )
+      return Promise.reject(Error('选区无效，请重新框选。'))
+    job.region = { x, y, width, height }
+  }
+  return new Promise((resolve, reject) => {
+    const controller = new AbortController()
+    const detach = () => signal?.removeEventListener('abort', abort)
+    const request = { job, controller, resolve, reject, detach }
+    function abort() {
+      controller.abort()
+      const at = pending.indexOf(request)
+      if (at >= 0) {
+        pending.splice(at, 1)
+        reject(cancelled())
+      }
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    pending.push(request)
+    void drain()
+  })
+}
+export function stopOcr() {
+  epoch++
+  for (const req of pending.splice(0)) {
+    req.detach()
+    req.reject(cancelled())
+  }
+  active?.controller.abort()
+  dispose()
 }

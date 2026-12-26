@@ -112,12 +112,13 @@ export function normalizeLabels(input) {
   }
 }
 
-const compact = s => s.toLowerCase().replace(/\s/g, '')
+const compact = s => s.normalize('NFKC').toLowerCase().replace(/\s/g, '')
 export function makeTextIndex(root, { records, recognize, paused, notify }) {
   const file = join(root, 'search-text.json')
   let map = new Map(),
     queue = Promise.resolve(),
     generation = 0
+  let controller
   let running = false,
     total = 0,
     done = 0,
@@ -135,7 +136,7 @@ export function makeTextIndex(root, { records, recognize, paused, notify }) {
       const json = JSON.parse(await readFile(file, 'utf8'))
       if (!Array.isArray(json)) throw Error()
       for (const [id, body] of json)
-        if (typeof id === 'string' && typeof body === 'string') map.set(id, body.slice(0, 100000))
+        if (typeof id === 'string' && typeof body === 'string') map.set(id, compact(body.slice(0, 100000)))
     } catch (e) {
       if (e.code !== 'ENOENT') {
         map.clear()
@@ -183,6 +184,7 @@ export function makeTextIndex(root, { records, recognize, paused, notify }) {
       throw new Error('请先选择要识别的原图。')
     const batch = [...new Set(ids)]
     const request = ++generation
+    controller = new AbortController()
     running = true
     total = batch.length
     done = failed = 0
@@ -192,10 +194,11 @@ export function makeTextIndex(root, { records, recognize, paused, notify }) {
       for (const id of batch) {
         if (generation !== request || paused()) break
         try {
-          const value = await recognize(id)
+          const value = await recognize(id, controller.signal)
           if (generation !== request || paused()) break
           if (active().has(id)) map.set(id, compact(value.text.slice(0, 100000)))
         } catch {
+          if (generation !== request || paused()) break
           failed++
         }
         done++
@@ -217,6 +220,7 @@ export function makeTextIndex(root, { records, recognize, paused, notify }) {
     } catch {
       message = '索引写入失败，请检查磁盘空间。'
     } finally {
+      controller = undefined
       running = false
       notify()
     }
@@ -228,6 +232,7 @@ export function makeTextIndex(root, { records, recognize, paused, notify }) {
     build,
     stop() {
       generation++
+      controller?.abort()
       if (running) {
         message = '已停止识别。'
         notify()
@@ -235,6 +240,7 @@ export function makeTextIndex(root, { records, recognize, paused, notify }) {
     },
     async clear() {
       generation++
+      controller?.abort()
       map.clear()
       await save()
       message = '已清除本机文字索引。'

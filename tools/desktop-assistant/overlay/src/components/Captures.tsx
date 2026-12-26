@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CaptureRecord, CaptureState, MainTarget } from '../types'
 import { CapturePreferences, pauseLabel } from './CapturePreferences'
+import { OcrPanel } from './OcrPanel'
 import { ImageStudio } from './ImageStudio'
 import './Captures.css'
 import { Basket, Organize } from './LibraryExtras'
@@ -45,7 +46,7 @@ export function Captures({ target }: { target?: MainTarget }) {
     const timer = setTimeout(() => {
       void window.electronAPI
         .searchOCR(query)
-        .then(ids => {
+        .then((ids) => {
           if (mounted) setTextMatches(new Set(ids))
         })
         .catch(() => {
@@ -69,11 +70,14 @@ export function Captures({ target }: { target?: MainTarget }) {
   const [usingBasket, setUsingBasket] = useState(false)
   const [preferences, setPreferences] = useState(false)
   const [studio, setStudio] = useState<CaptureRecord[] | null>(null)
-  const [ocr, setOcr] = useState<{ id: string; text: string; language: string } | null>(null)
+  const [ocrId, setOcrId] = useState<string | null>(null)
   const [burst, setBurst] = useState(false)
   const [duplicates, setDuplicates] = useState<string[][] | null>(null)
   const [session, setSession] = useState('')
   const paused = pauseLabel(state?.settings.pausedUntil)
+  useEffect(() => {
+    if (paused) setOcrId(null)
+  }, [paused])
   const appliedTarget = useRef(-1)
   const retriedTarget = useRef(-1)
   const requestId = useRef(0)
@@ -81,7 +85,7 @@ export function Captures({ target }: { target?: MainTarget }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const all = state?.records || emptyRecords
   useEffect(() => {
-    if (state && folder && !all.some(r => !r.deletedAt && (r.folder || '/') === folder)) {
+    if (state && folder && !all.some((r) => !r.deletedAt && (r.folder || '/') === folder)) {
       setFolder('')
       setPage(0)
     }
@@ -98,14 +102,14 @@ export function Captures({ target }: { target?: MainTarget }) {
         last.ids.push(record.id)
       }
     }
-    return groups.filter(group => group.ids.length > 1)
+    return groups.filter((group) => group.ids.length > 1)
   }, [all])
   const visible = useMemo(() => {
     const search = query.trim().toLowerCase()
-    const group = burst ? sessions.find(s => s.ids.includes(session)) || sessions[0] : null
+    const group = burst ? sessions.find((s) => s.ids.includes(session)) || sessions[0] : null
     const inGroup = new Set(group?.ids)
-    const matches = new Map(duplicates?.flatMap((ids, index) => ids.map(id => [id, index] as const)))
-    const result = all.filter(record => {
+    const matches = new Map(duplicates?.flatMap((ids, index) => ids.map((id) => [id, index] as const)))
+    const result = all.filter((record) => {
       if (burst && !inGroup.has(record.id)) return false
       if (duplicates && !matches.has(record.id)) return false
       if (tab === 'trash' ? !record.deletedAt : record.deletedAt) return false
@@ -125,14 +129,14 @@ export function Captures({ target }: { target?: MainTarget }) {
   const pages = Math.max(1, Math.ceil(visible.length / pageSize))
   const currentPage = Math.min(page, pages - 1)
   const shown = visible.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
-  const thumbKey = shown.map(record => record.id).join(',')
+  const thumbKey = shown.map((record) => record.id).join(',')
   useEffect(() => {
     const ids = thumbKey.split(',').filter(Boolean)
     let live = true
     if (ids.length)
       void window.electronAPI
         .capturesThumbnails(ids)
-        .then(value => {
+        .then((value) => {
           if (live) setThumbs(value)
         })
         .catch(() => {
@@ -142,16 +146,16 @@ export function Captures({ target }: { target?: MainTarget }) {
       live = false
     }
   }, [thumbKey])
-  const checkedCount = shown.filter(record => selected.has(record.id)).length
-  const selectedIds = visible.filter(record => selected.has(record.id)).map(record => record.id)
-  const previewIndex = visible.findIndex(record => record.id === previewId)
+  const checkedCount = shown.filter((record) => selected.has(record.id)).length
+  const selectedIds = visible.filter((record) => selected.has(record.id)).map((record) => record.id)
+  const previewIndex = visible.findIndex((record) => record.id === previewId)
   const preview = visible[previewIndex]
   const image = loaded?.id === previewId ? loaded?.image : null
   const imageError = loaded?.id === previewId ? loaded?.error : null
   const counts = {
-    all: all.filter(record => !record.deletedAt).length,
-    favorites: all.filter(record => !record.deletedAt && record.favorite).length,
-    trash: all.filter(record => record.deletedAt).length,
+    all: all.filter((record) => !record.deletedAt).length,
+    favorites: all.filter((record) => !record.deletedAt && record.favorite).length,
+    trash: all.filter((record) => record.deletedAt).length,
   }
 
   const refresh = useCallback(async () => {
@@ -186,7 +190,7 @@ export function Captures({ target }: { target?: MainTarget }) {
 
   useEffect(() => {
     if (!target || !state || appliedTarget.current === target.nonce) return
-    const record = state.records.find(item => item.id === target.id && !item.deletedAt)
+    const record = state.records.find((item) => item.id === target.id && !item.deletedAt)
     // Navigation may arrive before the hidden window's visibility refresh.
     // Fetch once for a newly captured image instead of consuming the target early.
     if (target.id && !record && retriedTarget.current !== target.nonce) {
@@ -196,7 +200,7 @@ export function Captures({ target }: { target?: MainTarget }) {
     }
     if (target.compose) {
       const set = target.compose
-        .map(id => all.find(r => r.id === id && !r.deletedAt))
+        .map((id) => all.find((r) => r.id === id && !r.deletedAt))
         .filter((r): r is CaptureRecord => !!r)
       if (set.length !== target.compose.length && retriedTarget.current !== target.nonce) {
         retriedTarget.current = target.nonce
@@ -206,11 +210,7 @@ export function Captures({ target }: { target?: MainTarget }) {
       if (set.length === target.compose.length && set.length > 1) setStudio(set)
     }
     if (target.edit && record) setStudio([record])
-    if (target.ocr && record)
-      void window.electronAPI
-        .capturesOCR(record.id)
-        .then(value => setOcr({ id: record.id, ...value }))
-        .catch(error => setError(errorText(error)))
+    setOcrId(target.ocr && record ? record.id : null)
     setFolder('')
     appliedTarget.current = target.nonce
     if (target.settings) setPreferences(true)
@@ -241,16 +241,16 @@ export function Captures({ target }: { target?: MainTarget }) {
   }, [previewId, previewIndex])
 
   useEffect(() => {
-    setOcr(null)
+    if (!previewId) setOcrId(null)
     setLoaded(null)
     if (!previewId) return
     let live = true
     void window.electronAPI
       .capturesImage(previewId)
-      .then(value => {
+      .then((value) => {
         if (live) setLoaded({ id: previewId, image: value })
       })
-      .catch(cause => {
+      .catch((cause) => {
         if (live) setLoaded({ id: previewId, error: errorText(cause) })
       })
     return () => {
@@ -274,7 +274,7 @@ export function Captures({ target }: { target?: MainTarget }) {
   }
 
   const changePageSelection = (checked: boolean) => {
-    setSelected(previous => {
+    setSelected((previous) => {
       const next = new Set(previous)
       for (const record of shown) {
         if (checked) next.add(record.id)
@@ -284,7 +284,7 @@ export function Captures({ target }: { target?: MainTarget }) {
     })
   }
   const toggle = (id: string) =>
-    setSelected(previous => {
+    setSelected((previous) => {
       const next = new Set(previous)
       if (next.has(id)) next.delete(id)
       else next.add(id)
@@ -305,7 +305,7 @@ export function Captures({ target }: { target?: MainTarget }) {
     const updated = await window.electronAPI.capturesUpdate(ids, patch)
     setState(updated)
     if (patch.deletedAt !== undefined || (tab === 'favorites' && patch.favorite === false)) {
-      setSelected(previous => {
+      setSelected((previous) => {
         const next = new Set(previous)
         for (const id of ids) next.delete(id)
         return next
@@ -321,12 +321,13 @@ export function Captures({ target }: { target?: MainTarget }) {
     action(async () => {
       const updated = await window.electronAPI.capturesEmptyTrash()
       setState(updated)
-      if (!updated.records.some(record => record.deletedAt)) {
+      if (!updated.records.some((record) => record.deletedAt)) {
         setSelected(new Set())
         setNotice('已清空回收站')
       }
     })
   const openPreview = (record: CaptureRecord) => {
+    setOcrId(null)
     setPreviewId(record.id)
     setTitle(record.title)
     setNotice('')
@@ -386,7 +387,7 @@ export function Captures({ target }: { target?: MainTarget }) {
         <div className="capture-head-actions">
           <button
             disabled={!!paused || busy}
-            onClick={() => void window.electronAPI.workOpen('long-shot').catch(e => setError(errorText(e)))}
+            onClick={() => void window.electronAPI.workOpen('long-shot').catch((e) => setError(errorText(e)))}
           >
             滚动长截图
           </button>
@@ -427,7 +428,7 @@ export function Captures({ target }: { target?: MainTarget }) {
               aria-label="隐私暂停"
               value=""
               disabled={busy || !state}
-              onChange={e => {
+              onChange={(e) => {
                 const minutes = Number(e.target.value)
                 void privacy(minutes < 0 ? -1 : Date.now() + minutes * 60000)
               }}
@@ -460,12 +461,12 @@ export function Captures({ target }: { target?: MainTarget }) {
               all={all}
               selected={selectedIds}
               folder={folder}
-              choose={name => {
+              choose={(name) => {
                 setFolder(name)
                 selectNewView('')
               }}
               feedback={setNotice}
-              revision={() => bump(v => v + 1)}
+              revision={() => bump((v) => v + 1)}
               paused={!!paused}
             />
           </>
@@ -478,7 +479,7 @@ export function Captures({ target }: { target?: MainTarget }) {
             type="button"
             aria-expanded={more}
             aria-controls="gallery-options"
-            onClick={() => setMore(v => !v)}
+            onClick={() => setMore((v) => !v)}
           >
             更多操作 {more ? '▴' : '▾'}
           </button>
@@ -514,7 +515,7 @@ export function Captures({ target }: { target?: MainTarget }) {
             type="checkbox"
             disabled={busy}
             checked={topmost}
-            onChange={event => {
+            onChange={(event) => {
               const checked = event.target.checked
               void action(async () => setTopmost(await window.electronAPI.capturesTopmost(checked)))
             }}
@@ -526,7 +527,7 @@ export function Captures({ target }: { target?: MainTarget }) {
             type="checkbox"
             disabled={!!paused || busy || !state}
             checked={state?.settings.textEnabled || false}
-            onChange={event => {
+            onChange={(event) => {
               const checked = event.target.checked
               void action(async () =>
                 setState(await window.electronAPI.capturesConfigure({ textEnabled: checked }))
@@ -564,7 +565,7 @@ export function Captures({ target }: { target?: MainTarget }) {
       </div>
       <div className="capture-filter">
         <div role="group" aria-label="截图分类">
-          {(Object.keys(tabs) as Tab[]).map(key => (
+          {(Object.keys(tabs) as Tab[]).map((key) => (
             <button
               key={key}
               aria-pressed={!burst && !duplicates && tab === key}
@@ -600,27 +601,27 @@ export function Captures({ target }: { target?: MainTarget }) {
           placeholder="搜名称、标签或图中文字"
           title="可搜索名称、标签、时间与已索引的图中文字"
           value={query}
-          onChange={event => selectNewView(event.target.value)}
+          onChange={(event) => selectNewView(event.target.value)}
         />
       </div>
       {burst && (
         <div className="capture-burst">
           <select
             aria-label="连拍组"
-            value={(sessions.find(s => s.ids.includes(session)) || sessions[0])?.ids[0] || ''}
-            onChange={e => {
+            value={(sessions.find((s) => s.ids.includes(session)) || sessions[0])?.ids[0] || ''}
+            onChange={(e) => {
               setSession(e.target.value)
               selectNewView('')
             }}
           >
-            {sessions.map(s => (
+            {sessions.map((s) => (
               <option key={s.ids[0]} value={s.ids[0]}>
                 {formatTime(s.last)} – {formatTime(s.first)} · {s.ids.length} 张
               </option>
             ))}
           </select>
           <span>相邻间隔不超过 2 分钟的截图归为一组</span>
-          <button onClick={() => setSelected(new Set(visible.map(r => r.id)))}>选择整组</button>
+          <button onClick={() => setSelected(new Set(visible.map((r) => r.id)))}>选择整组</button>
         </div>
       )}
       <div className={'capture-selection' + (selectedIds.length ? ' has-items' : '')}>
@@ -630,7 +631,7 @@ export function Captures({ target }: { target?: MainTarget }) {
             ref={pageCheck}
             disabled={!shown.length || busy}
             checked={shown.length > 0 && checkedCount === shown.length}
-            onChange={event => changePageSelection(event.target.checked)}
+            onChange={(event) => changePageSelection(event.target.checked)}
           />{' '}
           选择本页
         </label>
@@ -663,7 +664,7 @@ export function Captures({ target }: { target?: MainTarget }) {
             <button
               disabled={selectedIds.length < 2 || selectedIds.length > 24 || busy}
               title="选择 2 至 24 张截图拼接"
-              onClick={() => setStudio(visible.filter(item => selected.has(item.id)).reverse())}
+              onClick={() => setStudio(visible.filter((item) => selected.has(item.id)).reverse())}
             >
               拼接图片
             </button>
@@ -686,7 +687,7 @@ export function Captures({ target }: { target?: MainTarget }) {
         )}
       </div>
       <div className="capture-grid">
-        {shown.map(record => (
+        {shown.map((record) => (
           <article className={`capture-card ${selected.has(record.id) ? 'selected' : ''}`} key={record.id}>
             <div className="capture-thumb">
               <button
@@ -707,7 +708,7 @@ export function Captures({ target }: { target?: MainTarget }) {
                 )}
                 {duplicates && (
                   <small className="dup-label">
-                    第 {1 + duplicates.findIndex(group => group.includes(record.id))} 组
+                    第 {1 + duplicates.findIndex((group) => group.includes(record.id))} 组
                   </small>
                 )}
               </button>
@@ -735,7 +736,7 @@ export function Captures({ target }: { target?: MainTarget }) {
               </button>
               {record.folder || record.tags?.length ? (
                 <small className="capture-labels">
-                  {[record.folder, ...(record.tags || []).map(t => '#' + t)].filter(Boolean).join(' · ')}
+                  {[record.folder, ...(record.tags || []).map((t) => '#' + t)].filter(Boolean).join(' · ')}
                 </small>
               ) : null}
               <p>
@@ -828,13 +829,14 @@ export function Captures({ target }: { target?: MainTarget }) {
         className="capture-dialog"
         aria-label="截图原图预览"
         onCancel={() => setPreviewId(null)}
-        onClick={event => {
+        onClick={(event) => {
           if (event.target === event.currentTarget) setPreviewId(null)
         }}
-        onKeyDown={event => {
+        onKeyDown={(event) => {
           if (
             event.target instanceof HTMLInputElement ||
             event.target instanceof HTMLTextAreaElement ||
+            event.target instanceof HTMLSelectElement ||
             event.ctrlKey ||
             event.altKey ||
             event.metaKey
@@ -865,30 +867,34 @@ export function Captures({ target }: { target?: MainTarget }) {
                 关闭 ×
               </button>
             </div>
-            <div className="capture-preview-image">
-              {imageError ? (
-                <p className="capture-error" role="alert">
-                  {imageError}
-                </p>
-              ) : image ? (
-                <img
-                  key={preview.id}
-                  draggable={!preview.deletedAt}
-                  onDragStart={nativeDrag(preview.id, !!preview.deletedAt)}
-                  src={image}
-                  alt={preview.title}
-                  onError={() => setLoaded({ id: preview.id, error: '原图无法显示，请检查图片文件。' })}
-                />
-              ) : (
-                <p>正在读取原图…</p>
-              )}
-            </div>
+            {ocrId === preview.id && image && !paused && !preview.deletedAt ? (
+              <OcrPanel key={preview.id} id={preview.id} image={image} title={preview.title} />
+            ) : (
+              <div className="capture-preview-image">
+                {imageError ? (
+                  <p className="capture-error" role="alert">
+                    {imageError}
+                  </p>
+                ) : image ? (
+                  <img
+                    key={preview.id}
+                    draggable={!preview.deletedAt}
+                    onDragStart={nativeDrag(preview.id, !!preview.deletedAt)}
+                    src={image}
+                    alt={preview.title}
+                    onError={() => setLoaded({ id: preview.id, error: '原图无法显示，请检查图片文件。' })}
+                  />
+                ) : (
+                  <p>正在读取原图…</p>
+                )}
+              </div>
+            )}
             <div className="capture-preview-bottom">
               <input
                 aria-label="截图名称"
                 maxLength={100}
                 value={title}
-                onChange={event => setTitle(event.target.value)}
+                onChange={(event) => setTitle(event.target.value)}
               />
               <button
                 disabled={busy}
@@ -918,41 +924,16 @@ export function Captures({ target }: { target?: MainTarget }) {
                     标注与裁剪
                   </button>
                   <button
-                    disabled={busy || !image}
-                    onClick={() =>
-                      void action(async () => {
-                        setOcr({ id: preview.id, ...(await window.electronAPI.capturesOCR(preview.id)) })
-                      })
-                    }
+                    disabled={busy || !image || !!paused}
+                    title={paused ? '请先恢复隐私暂停' : '在本机识别图片中的文字'}
+                    onClick={() => setOcrId(ocrId === preview.id ? null : preview.id)}
                   >
-                    {busy ? '处理中…' : '识别文字'}
+                    {ocrId === preview.id && !paused ? '收起识别' : '识别文字'}
                   </button>
                 </>
               )}
               <span>{formatBytes(preview.bytes)}</span>
             </div>
-            {ocr && ocr.id === preview.id && (
-              <div className="ocr-result">
-                <textarea
-                  aria-label="本机识别结果"
-                  value={ocr.text}
-                  readOnly
-                  placeholder="没有识别到文字，请尝试先裁剪。"
-                />
-                <div>
-                  <span>{ocr.language} · 仅在本机识别</span>
-                  <button
-                    disabled={!ocr.text || busy}
-                    onClick={() =>
-                      void action(() => window.electronAPI.clipboardWrite(ocr.text), '已复制识别结果')
-                    }
-                  >
-                    复制文字
-                  </button>
-                  <button onClick={() => setOcr(null)}>收起</button>
-                </div>
-              </div>
-            )}
             {(error || notice) && (
               <div
                 className={error ? 'capture-preview-note capture-error' : 'capture-preview-note'}
@@ -971,7 +952,7 @@ export function Captures({ target }: { target?: MainTarget }) {
         <ImageStudio
           records={studio}
           onClose={() => setStudio(null)}
-          onSaved={id => {
+          onSaved={(id) => {
             setStudio(null)
             setPreviewId(null)
             chooseTab('all')

@@ -1,4 +1,4 @@
-# Desktop Assistant 1.1.1
+# Desktop Assistant 1.2.0
 
 [简体中文](README.md) · [Collection](../../README.en.md) · [Changelog](../../CHANGELOG.md) · [Source and artwork terms](LICENSE.md)
 
@@ -11,6 +11,14 @@ Run **安装工具箱.cmd** in the collection root and open **桌面助手**. Wi
 - Click to pet the character, double-click to open the recent six screenshots and drag to move. Hovering only changes the gaze. Click **打开桌面助手** for the full window.
 - Right-click for the wheel. Keys 1–8 choose an entry and Esc dismisses it. Shift + right-click opens the full menu. **宠物设置** contains optional global shortcuts for the wheel (Ctrl + Alt + W) and search (Ctrl + Alt + K).
 - Under **系统工具**, star a tool to pin it, drag in **排序** to change order, or open a recent tool. The wheel prioritizes the first five pinned items. Press Enter to open the first search result.
+
+## Extract text from images
+
+Open a screenshot in **截图收纳** and click **识别文字**. Click a box to select its text in the editor. Zoom in to check the original or use **核对** to review lines flagged for small type, ambiguous codes or low confidence. Edit and copy a selection or the whole result before switching images. The preview does not save edits or automatically index your text.
+
+Select **框选识别** and drag on the original to read only one column or area. Esc cancels drawing. **识别整图** returns to the entire image. The source stays intact and no cropped copy is saved.
+
+To read another picture, drop it into **系统工具 → 屏幕翻译** or paste with Ctrl+V. Recognition works without a translation pack. The initial source setup downloads the model with npm dependencies. Launching the source version checks the model files and attempts to repair a damaged install. The local PP-OCRv6 Small model handles Chinese and English, dark backgrounds, rotated images and long screenshots. Try **精细识别** and rerun for small text. Windows OCR remains an option if the corresponding language is installed. Verify dates, amounts, IDs and redactions against the original. The local model accepts up to 32 megapixels and 30,000 pixels on either axis. Rebuild an old index manually if needed.
 
 ## Work with screenshots
 
@@ -36,7 +44,7 @@ The 20 entries include the existing launcher, clipboard history, file search and
 | 万能搜索 · Search | Search tools, apps, notes, captions, tags and indexed image text. File search starts only after you select a folder. It covers four levels and up to 50 hits. Use arrow keys and Enter. |
 | 滚动长截图 · Scrolling capture | Place the page behind the assistant. Select the moving content, excluding sticky headers. Leave the pointer inside and press Enter. Use automatic or manual scrolling. Esc stops capture. Automatic mode sends actual wheel input, so keep the target window in front. Review the joins before saving. Limit of 36 frames or 75 seconds. |
 | 屏幕取色 · Picker | Pick a screen pixel or click a point with the image magnifier. Copy HEX or RGB. You can delete or clear the last 24 colors. |
-| 屏幕翻译 · Translation | Choose English → Simplified Chinese or the reverse. Select screen text or paste it. Windows OCR needs the corresponding recognition language. **安装或修复** downloads the selected verified model from Mozilla once. Leaving the page stops the download. Click **安装或修复** again to resume. You can remove packs locally. Offline text limit of 2,400 characters and 100 lines. |
+| 屏幕翻译 · Translation | Choose English → Simplified Chinese or the reverse. Select a region, drop or paste an image, or paste text. Reading images works without a translation pack. **安装或修复** downloads the selected verified model from Mozilla once. Leaving the page stops the download. Click **安装或修复** again to resume. You can remove packs locally. Offline text limit of 2,400 characters and 100 lines. |
 | 图片去背景 · Background removal | Select the background color and adjust tolerance and feathering. Erase or restore details and save a transparent PNG. Best on flat backgrounds connected to the image edges. |
 | 格式转换 · Conversion | Drop a single image, audio or video file. Choose a compatible format including PNG, JPEG, WebP, BMP, MP3, WAV, FLAC, OGG, M4A, MP4 or WebM. From video you can also extract the first frame, audio or a GIF of the first 12 seconds. Input and output limits are 180 MB and 240 MB. Use shorter clips if memory is limited. |
 | 番茄钟 · Focus | Start with 25 minutes of focus and a five-minute break or set your own times. Switch pages freely. Each phase waits for confirmation before the next one. Check seven days of statistics. Timers reconcile on restart, with no alerts while the app is closed. |
@@ -81,6 +89,7 @@ npm test
 npm run build
 npm run check:storage
 npm run check:interaction
+npm run check:ocr
 ```
 
 To repair an incomplete installation, close the assistant and use the Toolbox repair button or `npm run repair`. Do not edit generated files under `.runtime/`. Local packaging with `npm run pack` is for personal use. See the [upstream and artwork notes](overlay/THIRD-PARTY-NOTICES.md) before redistributing anything. The collection only packages the source changes and approved assets.

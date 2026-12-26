@@ -2,6 +2,14 @@
 
 [使用指南](README.md) · [English](README.en.md) · [升级与排障](docs/UPGRADE.md)
 
+## Little Tools 1.6.0
+
+### 桌面助手 1.2.0
+
+- 截图和粘贴的图片可在本机提取中英文。识别支持深色背景、小字、旋转、长截图和表格，保留 Windows 备用识别。
+- 预览增加框选识别、原图对照、逐行核对和文本编辑，可复制选中部分或全文。索引、分类、屏幕翻译和遮盖提示共用新版识别。
+- 新增 `npm run tool -- desktop-assistant check:ocr`，使用合成图片验证离线识别和隐私暂停。
+
 ## Little Tools 1.5.0
 
 ### 桌面助手 1.1.1

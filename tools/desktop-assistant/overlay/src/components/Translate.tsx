@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { OcrMode } from '../../electron/capture-ocr.mjs'
 import type { LanguageInfo, ModelFiles } from '../../electron/languages.mjs'
 import { reason } from './Workflow'
 const api = window.electronAPI
@@ -42,9 +43,9 @@ export async function translate(text: string, id: string, model: ModelFiles, sig
     await call('loadTranslationModel', { from, to }, model)
     const lines = text
       .split(/\r?\n/)
-      .map(line => line.trim())
+      .map((line) => line.trim())
       .filter(Boolean)
-    const texts = lines.map(line => ({
+    const texts = lines.map((line) => ({
       text: from === 'zh' ? line.replace(/([\u3400-\u9fff]) +(?=[\u3400-\u9fff])/g, '$1') : line,
       html: false,
       qualityScores: false,
@@ -53,7 +54,7 @@ export async function translate(text: string, id: string, model: ModelFiles, sig
       target: { text: string }
     }[]
     const output = result
-      .map(row => row.target.text)
+      .map((row) => row.target.text)
       .join('\n')
       .trim()
     if (!output) throw Error('没有可翻译的文字。')
@@ -69,6 +70,8 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
     [result, show] = useState(''),
     [msg, say] = useState('')
   const [checked, setChecked] = useState(false)
+  const [mode, chooseMode] = useState<OcrMode>('auto')
+  const [engine, describe] = useState('')
   const [busy, lock] = useState(''),
     [progress, mark] = useState(0)
   const run = useRef<AbortController>(),
@@ -78,10 +81,10 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
     let live = true
     void api
       .language('status')
-      .then(packs => {
+      .then((packs) => {
         if (live) set(packs)
       })
-      .catch(e => {
+      .catch((e) => {
         if (live) say(reason(e))
       })
       .finally(() => {
@@ -131,17 +134,33 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
       if (type === 'ocr' && picture) {
         say('正在本机识别画面…')
         const blob = await new Promise<Blob>((resolve, reject) =>
-          picture.toBlob(b => (b ? resolve(b) : reject(Error('请重新框选。'))))
+          picture.toBlob((b) => (b ? resolve(b) : reject(Error('请重新框选。'))))
         )
         const bytes = new Uint8Array(await blob.arrayBuffer())
         if (signal.aborted) return
-        const data = await api.imageOCR(bytes, id)
+        const cancel = () => {
+          void api.cancelImageOCR().catch(() => {})
+        }
+        signal.addEventListener('abort', cancel, { once: true })
+        const data = await api
+          .imageOCR(bytes, id, mode)
+          .finally(() => signal.removeEventListener('abort', cancel))
         if (signal.aborted) return
+        describe(
+          [
+            data.engine,
+            data.language,
+            data.fallback ? '模型不可用，已用系统识别' : '',
+            data.uncertain ? '有 ' + data.uncertain + ' 处建议核对' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        )
         text = data.text.trim()
         edit(text)
-        if (!text) throw Error('没有识别到文字，请检查语言包，或放大后重新框选。')
+        if (!text) throw Error('未找到文字，请尝试精细识别或重新框选。')
         if (!current?.ready) {
-          say('识字完成 · ' + data.language + '。可编辑原文，安装此方向的语言包后翻译。')
+          say('已识别，可复制或修改原文。翻译需要安装对应方向的语言包。')
           return
         }
       }
@@ -163,8 +182,15 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
     }
   }
   useEffect(() => {
+    if (picture && request && last.current !== request && (busy === 'ocr' || busy === 'translate')) {
+      run.current?.abort()
+      edit('')
+      show('')
+      describe('')
+    }
     if (checked && picture && request && last.current !== request && !busy) {
       last.current = request
+      describe('')
       edit('')
       show('')
       void task('ocr')
@@ -178,7 +204,7 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
             aria-label="翻译方向"
             disabled={!!busy}
             value={id}
-            onChange={e => {
+            onChange={(e) => {
               choose(e.target.value)
               show('')
               say('')
@@ -186,6 +212,16 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
           >
             <option value="en-zh">英语 → 简体中文</option>
             <option value="zh-en">简体中文 → 英语</option>
+          </select>
+          <select
+            aria-label="识别方式"
+            disabled={!!busy}
+            value={mode}
+            onChange={(e) => chooseMode(e.target.value as OcrMode)}
+          >
+            <option value="auto">自动识别</option>
+            <option value="fine">精细识别</option>
+            <option value="windows">Windows 识别</option>
           </select>
           <button disabled={!checked || !picture || !!busy} onClick={() => void task('ocr')}>
             重新识字
@@ -216,7 +252,9 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
             <>
               <progress aria-label="语言包下载进度" value={progress} max={1} />
               <span>{Math.floor(progress * 100)}%</span>
-              <button onClick={() => void api.language('cancel').catch(e => say(reason(e)))}>停止下载</button>
+              <button onClick={() => void api.language('cancel').catch((e) => say(reason(e)))}>
+                停止下载
+              </button>
             </>
           ) : (
             <>
@@ -244,6 +282,7 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
             {msg}
           </div>
         )}
+        {engine && <small>{engine}</small>}
         <div className="pair10">
           <textarea
             value={input}
@@ -251,7 +290,7 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
             placeholder="框选识字，或粘贴要翻译的文字"
             rows={6}
             disabled={!!busy}
-            onChange={e => {
+            onChange={(e) => {
               edit(e.target.value)
               show('')
             }}
@@ -269,6 +308,7 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
             disabled={!!busy}
             onClick={() => {
               edit('')
+              describe('')
               show('')
               say('')
             }}
@@ -276,9 +316,7 @@ export function Translate({ picture, request }: { picture?: HTMLCanvasElement; r
             清空文字
           </button>
         </div>
-        <small>
-          Windows 负责识字。仅安装或修复时下载语言包，截图和文字留在本机。离开本页会停止下载，返回后可续传。
-        </small>
+        <small>识字在本机完成，无需安装翻译包。只有点击安装或修复才下载翻译包。</small>
         {current && !current.ready && busy !== 'install' && (
           <div className="bar10">
             <button disabled={!!busy} onClick={() => void task('remove')}>

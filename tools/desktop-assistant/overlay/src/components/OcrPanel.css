@@ -1,0 +1,213 @@
+.ocr-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 1fr);
+  height: clamp(300px, 58vh, 720px);
+  flex: none;
+  color: var(--text-primary);
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ocr-source,
+.ocr-result {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.ocr-source {
+  border-right: 1px solid var(--border);
+}
+.ocr-sheet .ocr-bar,
+.ocr-actions,
+.ocr-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 34px;
+}
+.ocr-sheet .ocr-bar {
+  padding: 11px 14px;
+  min-height: 56px;
+}
+.ocr-bar strong {
+  font-size: 13px;
+}
+.ocr-bar span,
+.ocr-actions span,
+.ocr-meta,
+.ocr-result p {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.ocr-bar span,
+.ocr-actions span,
+.ocr-result strong,
+.ocr-meta span {
+  margin-right: auto;
+}
+.capture-page .ocr-sheet button,
+.capture-page .ocr-sheet select {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.ocr-viewport {
+  background: var(--bg-secondary);
+  padding: 14px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ocr-page {
+  position: relative;
+  margin: auto;
+}
+
+.ocr-source .ocr-bar {
+  container-type: inline-size;
+}
+@container (max-width: 408px) {
+  .ocr-source .ocr-bar > span {
+    display: none;
+  }
+  .ocr-source .ocr-bar > strong {
+    margin-right: auto;
+  }
+}
+.capture-page .ocr-source .ocr-bar button[aria-pressed='true'] {
+  color: white;
+  background: #2269c9;
+  border-color: #2269c9;
+}
+.ocr-page {
+  overflow: hidden;
+}
+.ocr-page[data-drawing='true'] {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.ocr-frame {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  box-shadow:
+    0 0 0 1px white,
+    0 0 0 3px #1575e5,
+    0 0 0 99999px #0b183d80;
+  z-index: 2;
+}
+.ocr-hint {
+  margin: 0;
+  background: var(--bg-card);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 6px 14px;
+  color: var(--text-primary);
+}
+.ocr-source .ocr-bar strong {
+  white-space: nowrap;
+}
+.ocr-source .ocr-bar > button {
+  flex: none;
+}
+
+.ocr-page img {
+  display: block;
+  width: 100%;
+}
+.capture-page .ocr-page .ocr-mark {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: #157be613;
+  box-shadow: inset 0 -1px 0 #157be64d;
+}
+.capture-page .ocr-page .ocr-mark[data-weak='true'] {
+  background: #ffb92e33;
+  box-shadow: inset 0 -2px 0 #d98100;
+}
+.capture-page .ocr-page .ocr-mark:hover,
+.capture-page .ocr-page .ocr-mark[aria-pressed='true'] {
+  background: #279bff33;
+  outline: 2px solid #2687ea;
+  z-index: 1;
+}
+.ocr-result {
+  padding: 0 15px 14px;
+  gap: 8px;
+}
+.ocr-result .ocr-bar {
+  padding: 10px 0 0;
+  min-height: 44px;
+}
+.ocr-meta progress {
+  width: 44px;
+  height: 6px;
+  accent-color: var(--primary);
+}
+.capture-page .ocr-meta .ocr-review {
+  border-color: #cc8a20;
+}
+.ocr-result textarea {
+  flex: 1;
+  resize: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 92px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: 7px;
+  outline-offset: 1px;
+  border: 1px solid var(--border);
+  padding: 12px;
+  font:
+    14px/1.85 Consolas,
+    'Microsoft YaHei',
+    sans-serif;
+  tab-size: 8;
+  user-select: text;
+  overscroll-behavior: contain;
+}
+.ocr-result textarea::selection {
+  color: #fff;
+  background: #205fb1;
+}
+.ocr-result textarea:focus {
+  outline: 1px solid var(--primary);
+}
+.ocr-result p {
+  line-height: 1.55;
+  margin: 0;
+}
+.capture-page .ocr-sheet .ocr-copy {
+  color: white;
+  background: #2469c5;
+  border-color: #2469c5;
+}
+.capture-page .ocr-sheet .ocr-copy:hover {
+  background: #1958aa;
+}
+@media (max-width: 800px) {
+  .ocr-sheet {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ocr-source {
+    height: max(135px, 24vh);
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .ocr-result textarea {
+    height: 21vh;
+    flex: none;
+  }
+  .ocr-bar span {
+    display: none;
+  }
+  .ocr-bar strong {
+    margin-right: auto;
+  }
+}

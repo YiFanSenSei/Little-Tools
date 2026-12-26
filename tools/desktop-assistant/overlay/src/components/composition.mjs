@@ -61,8 +61,23 @@ export function seam(a, b, width = 64) {
 export function privateBoxes(boxes, width, height) {
   if (!Array.isArray(boxes)) return []
   const result = []
+  // Account for an address or phone number detected as several nearby fragments.
+  const joined = []
   for (const b of boxes) {
     if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) continue
+    const last = joined.at(-1)
+    if (last && Number.isSafeInteger(b.row) && b.row === last.row &&
+        b.x - last.x - last.width < Math.max(b.height, last.height) * 1.5) {
+      const right = Math.max(last.x + last.width, b.x + b.width)
+      const bottom = Math.max(last.y + last.height, b.y + b.height)
+      last.x = Math.min(last.x, b.x)
+      last.y = Math.min(last.y, b.y)
+      last.width = right - last.x
+      last.height = bottom - last.y
+      last.text += ' ' + b.text
+    } else joined.push({ ...b })
+  }
+  for (const b of joined) {
     const value = String(b.text).normalize('NFKC').replace(/\s/g, '')
     if (
       !/(?:1[3-9]\d{9}|[\w.%+-]+@[\w.-]{3,}|(?:\d[- ]*){15,19}|(?:密码|口令|验证码|password|api[_-]?key|token)[:=：]?\S+)/i.test(

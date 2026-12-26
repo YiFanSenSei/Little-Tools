@@ -1,5 +1,5 @@
 import { makeBasket, makeTextIndex, normalizeLabels } from './library-kit.mjs'
-import { recognize } from './capture-ocr.mjs'
+import { configureOcr, recognize, stopOcr } from './capture-ocr.mjs'
 import { readClipboardImage, writeClipboardImage } from './clipboard-images'
 import { app, globalShortcut, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
 import { join } from 'node:path'
@@ -249,6 +249,7 @@ function configure(patch: Partial<Settings>, expiry?: number) {
       if (privacyPaused(next)) {
         basket?.stop()
         textIndex?.stop()
+        stopOcr()
       }
     } catch (error) {
       if (keyChanged && safe.quickKey) globalShortcut.unregister(recentKey)
@@ -290,7 +291,10 @@ export function pollCapture() {
   void collector.poll()
 }
 
-export async function startCaptures() {
+export async function startCaptures(main: () => BrowserWindow | null) {
+  configureOcr(app.isPackaged
+    ? join(process.resourcesPath, 'local-ocr', 'worker.cjs')
+    : join(__dirname, '..', 'electron', 'ocr', 'worker.cjs'))
   store = new CaptureStore(join(app.getPath('userData'), 'captures'))
   await store.load()
   const shared = { records: () => store.records, notify: changed }
@@ -312,7 +316,7 @@ export async function startCaptures() {
   })
   textIndex = makeTextIndex(store.root, {
     ...shared,
-    recognize: id => recognize(store.imagePath(id)),
+    recognize: (id, signal) => recognize(store.imagePath(id), '', 'auto', signal),
     paused: () => privacyPaused(store.settings),
   })
   await textIndex.load()
@@ -402,7 +406,8 @@ export async function startCaptures() {
       saved(id)
       notify()
     },
-    problem
+    problem,
+    main
   )
   ipcMain.handle('captures-get', () => capturesState())
   ipcMain.handle('captures-recent', async () => {
@@ -499,6 +504,7 @@ export function textHistoryEnabled() {
   return store?.settings.textEnabled === true && !privacyPaused(store.settings)
 }
 export function stopCaptures() {
+  stopOcr()
   basket?.stop()
   textIndex?.stop()
   if (monitor) clearInterval(monitor)

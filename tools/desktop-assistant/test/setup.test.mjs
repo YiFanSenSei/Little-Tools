@@ -71,6 +71,31 @@ test('a package.json alone is not a complete Electron installation', () => fixtu
   await verifyInstalledVersions(root, electronLock);
 }));
 
+test('repairs missing or damaged OCR models even when versions match', () => fixture(async root => {
+  const model = 'node_modules/@img-text-selection/model-ppocrv6-small';
+  const manifest = { packages: { [model]: { version: '1.1.0' } } };
+  const digest = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+  const files = ['det.onnx', 'rec.onnx', 'dictionary.json'];
+  const dir = path.join(root, model);
+  await mkdir(dir, { recursive: true });
+  await mkdir(path.join(root, 'electron/ocr'), { recursive: true });
+  await writeFile(path.join(root, 'electron/ocr/model-hashes.json'), JSON.stringify(Object.fromEntries(files.map(f => [f, digest]))));
+  await writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.1.0' }));
+  let installed = 0;
+  async function install() {
+    installed++;
+    for (const name of files) await writeFile(path.join(dir, name), 'abc');
+  }
+  const previous = dependencyFingerprint(manifest);
+  await ensureDependencies(root, manifest, previous, install);
+  await ensureDependencies(root, manifest, previous, install);
+  assert.equal(installed, 1);
+  await writeFile(path.join(dir, 'rec.onnx'), 'xyz');
+  await assert.rejects(verifyInstalledVersions(root, manifest), /OCR rec\.onnx checksum/);
+  await ensureDependencies(root, manifest, previous, install);
+  assert.equal(installed, 2);
+}));
+
 test('checks actual executable bytes even when the size and version match', () => fixture(async (root,file) => {
   const expected='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
   await writeFile(file,'abc');

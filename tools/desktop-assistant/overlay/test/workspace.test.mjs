@@ -71,6 +71,7 @@ test('only chosen images are indexed and trash, pauses and deletion remove priva
   await index.build(['a', 'b', 'a'])
   assert.equal(index.status().failed, 1)
   assert.deepEqual(index.search('a bcA'), ['a'])
+  assert.deepEqual(index.search('ＡＢＣａ'), ['a'])
   const reload = makeTextIndex(dir, options)
   await reload.load()
   assert.deepEqual(reload.search('abc'), ['a'])
@@ -81,6 +82,18 @@ test('only chosen images are indexed and trash, pauses and deletion remove priva
   paused = true
   await assert.rejects(reload.build(['c']))
   paused = false
+  const pending = makeTextIndex(dir, {
+    ...options,
+    recognize: (_id, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(Error('cancelled')), { once: true })
+    }),
+  })
+  const job = pending.build(['c'])
+  pending.stop()
+  await job
+  assert.equal(pending.status().running, false)
+  assert.equal(pending.status().failed, 0)
+  assert.equal(pending.status().done, 0)
   const slow = makeTextIndex(dir, {
     ...options,
     recognize: async () => {

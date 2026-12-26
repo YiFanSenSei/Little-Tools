@@ -173,6 +173,13 @@ export function Classify({
     [busy, lock] = useState(false)
   const run = useRef(0),
     active = useRef(all)
+  const reading = useRef('')
+  function stopScan() {
+    run.current++
+    const key = reading.current
+    reading.current = ''
+    if (key) void api.cancelCaptureOCR(key).catch(() => {})
+  }
   active.current = all
   const items = all
     .filter(r => !r.folder && !r.deletedAt && (!selected.length || selected.includes(r.id)))
@@ -183,9 +190,7 @@ export function Classify({
       say('')
       lock(false)
     }
-    return () => {
-      run.current++
-    }
+    return stopScan
   }, [paused])
   async function scan() {
     const id = ++run.current
@@ -199,7 +204,10 @@ export function Classify({
         if (run.current !== id) return
         say('本机识别 ' + (i + 1) + ' / ' + items.length)
         try {
-          const { text } = await api.capturesOCR(item.id)
+          const key = (reading.current = crypto.randomUUID())
+          const { text } = await api.capturesOCR(item.id, 'auto', key).finally(() => {
+            if (reading.current === key) reading.current = ''
+          })
           if (run.current !== id) return
           const guess = suggestCategory(text)
           if (guess.label) {
@@ -217,7 +225,7 @@ export function Classify({
             ' 张，跳过 ' +
             (items.length - found - failed) +
             ' 张' +
-            (failed ? '，有 ' + failed + ' 张文字未识别，请检查系统语言包。' : '。')
+            (failed ? '，有 ' + failed + ' 张识别失败，请单独打开原图重试。' : '。')
         )
     } catch (e) {
       if (run.current === id) feedback(reason(e))
@@ -261,7 +269,7 @@ export function Classify({
         {busy && (
           <button
             onClick={() => {
-              run.current++
+              stopScan()
               lock(false)
               say('已停止')
             }}

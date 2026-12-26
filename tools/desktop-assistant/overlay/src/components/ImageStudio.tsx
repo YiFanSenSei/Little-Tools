@@ -116,6 +116,7 @@ export function ImageStudio({ records, onClose, onSaved }: Props) {
   const [dimensions, setDimensions] = useState('')
   const [error, setError] = useState('')
   const drag = useRef<Mark | null>(null)
+  const reading = useRef('')
   const stitched = records.length > 1
 
   useEffect(() => {
@@ -151,6 +152,8 @@ export function ImageStudio({ records, onClose, onSaved }: Props) {
       })
     return () => {
       live = false
+      if (reading.current) void window.electronAPI.cancelCaptureOCR(reading.current).catch(() => {})
+      reading.current = ''
       element.close()
     }
   }, [records])
@@ -269,8 +272,10 @@ export function ImageStudio({ records, onClose, onSaved }: Props) {
   async function suggest() {
     if (stitched || scanning || marks.length) return
     scan(true)
+    const key = (reading.current = crypto.randomUUID())
     try {
-      const { boxes } = await window.electronAPI.capturesOCR(records[0].id)
+      const { boxes } = await window.electronAPI.capturesOCR(records[0].id, 'auto', key)
+      if (reading.current !== key || !output.current) return
       const regions = privateBoxes(boxes, output.current!.width, output.current!.height)
       setMarks(
         regions.map(r => ({
@@ -284,9 +289,12 @@ export function ImageStudio({ records, onClose, onSaved }: Props) {
       )
       inform('已遮盖 ' + regions.length + ' 行疑似敏感信息。识别可能遗漏或误判，请检查后再保存。')
     } catch (e) {
-      setError(errorText(e))
+      if (reading.current === key) setError(errorText(e))
     } finally {
-      scan(false)
+      if (reading.current === key) {
+        reading.current = ''
+        scan(false)
+      }
     }
   }
   function changeDirection(v: boolean) {
