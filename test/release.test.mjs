@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { collect } from '../scripts/release-bundle.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -142,4 +143,50 @@ test('Git check catches unreviewed files, including files tracked before being i
   assert.equal(git(['add', '-f', '--', '.env']).status, 0);
   assert.match(release().stderr, /\.env: unreviewed-or-private-file/);
   await assert.rejects(readdir(path.join(dir, 'release')), { code: 'ENOENT' });
+});
+
+test('Git check rejects ignored release assets unless already tracked', async t => {
+  const { write, release, run, expected } = await fixture(t);
+  const init = run('git', ['init', '--quiet']);
+  if (init.error?.code === 'ENOENT') return t.skip('Git unavailable');
+  assert.equal(init.status, 0, init.stderr);
+  await write('.git/info/exclude', '/tools/example/icon.png\n');
+  const missing = release();
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /icon\.png: approved-source-ignored-by-git/);
+  const add = run('git', ['add', '-f', '--', ...expected]);
+  assert.equal(add.status, 0, add.stderr);
+  const tracked = release();
+  assert.equal(tracked.status, 0, tracked.stderr);
+});
+
+test('release bundle is isolated and rejects missing, duplicate or stale artifacts', async t => {
+  const {dir} = await fixture(t);
+  const output = path.join(dir, 'release');
+  const roles = path.join(output, 'roles');
+  await mkdir(roles, {recursive:true});
+  const source = Buffer.from('inspected bytes');
+  const hash = digest(source);
+  const name = 'Little-Tools-source-' + hash.slice(0, 12) + '.zip';
+  await writeFile(path.join(output, name), source);
+  await writeFile(path.join(output, name + '.sha256'), hash + '  ' + name + '\n');
+  const names = ['gpt','claude','gemini'].map(id => 'desktop-pet-' + id + '.zip');
+  const checks = names.map(file => digest(file) + '  ' + file + '\n');
+  const list = path.join(roles, 'SHA256SUMS.txt');
+  for (const file of names) await writeFile(path.join(roles, file), file);
+  await writeFile(path.join(roles, 'ignored.zip'), 'never included');
+  await writeFile(path.join(output, 'Little-Tools-source-aaaaaaaaaaaa.zip'), 'not this build');
+  await writeFile(list, checks.slice(0, 2).join(''));
+  await assert.rejects(collect(output, hash), /Incomplete checksum/);
+  await writeFile(list, checks.join('') + checks[0]);
+  await assert.rejects(collect(output, hash), /Unexpected checksum/);
+  await writeFile(list, checks.join(''));
+  const current = await collect(output, hash);
+  assert.deepEqual((await readdir(current)).sort(), [...names, name, 'SHA256SUMS.txt'].sort());
+  assert.equal(await readFile(path.join(current, 'SHA256SUMS.txt'), 'utf8'), hash + '  ' + name + '\n' + checks.join(''));
+  assert.notEqual(current, await collect(output, hash));
+  await writeFile(path.join(roles, names[0]), 'changed after checking');
+  await assert.rejects(collect(output, hash), /Checksum failed/);
+  await writeFile(path.join(output, name), 'stale archive');
+  await assert.rejects(collect(output, hash), /Checksum failed/);
 });

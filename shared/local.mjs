@@ -118,11 +118,17 @@ export async function install(dir, { electron = false } = {}) {
     const opts = { cwd, windowsHide: true, env, timeout: 300000, maxBuffer: 4194304 };
     await run(
       process.execPath,
-      [npm, 'ci', '--ignore-scripts', '--no-fund', '--no-audit', '--fetch-retries=2'],
+      [npm, 'ci', '--prefer-offline', '--ignore-scripts', '--no-fund', '--no-audit', '--fetch-retries=2'],
       opts
     );
     if (electron) await run(process.execPath, [path.join(cwd, 'node_modules/electron/install.js')], opts);
-  } catch {
+  } catch (error) {
+    const code = String(error.code) + ' ' + String(error.stderr || '').slice(-4096);
+    if (/\bENOSPC\b/.test(code)) throw problem('磁盘空间不足，请清理安装盘后重试。');
+    if (/\b(?:EACCES|EPERM|EBUSY)\b/.test(code)) throw problem('依赖目录无法写入，请关闭该工具并检查目录权限。');
+    if (/\b(?:EINTEGRITY|EUSAGE)\b/.test(code)) throw problem('下载校验失败或锁定清单不一致，请核对合集版本后重试。');
+    if (error.killed || /\b(?:ETIMEDOUT|ECONNRESET|EAI_AGAIN|ENOTFOUND|ECONNREFUSED)\b/.test(code))
+      throw problem('依赖下载超时或连接中断，请检查网络和代理后重试。');
     throw problem('依赖安装失败。请检查 npm 与网络后重试，其他工具不受影响。');
   }
 }

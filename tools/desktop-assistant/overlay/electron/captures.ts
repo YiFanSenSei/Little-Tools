@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events'
 type CaptureEvent =
   | { kind: 'captured'; id: string }
   | { kind: 'changed' }
+  | { kind: 'favorite' }
   | { kind: 'problem'; message: string }
 const events = new EventEmitter()
 let snipping: () => Promise<boolean> = async () => {
@@ -78,7 +79,7 @@ async function prune() {
   }
 }
 let dropping = false
-export async function handlePetDrop(raw: unknown) {
+export async function handlePetDrop(raw: unknown, shelf?: () => Promise<string>) {
   if (dropping || privacyPaused(store.settings)) throw Error('忙碌或隐私暂停中，稍后再试。')
   if (!(raw instanceof Uint8Array) || !raw.length || raw.length > 16 * 1024 ** 2)
     throw Error('请拖入 16 MB 以内的 PNG 或 JPG 图片。')
@@ -91,13 +92,14 @@ export async function handlePetDrop(raw: unknown) {
     const result = await dialog.showMessageBox({
       type: 'question',
       title: '桌面助手',
-      buttons: ['识别文字', '标注', '压缩 JPG', '取消'],
+      buttons: ['识别文字', '标注', '压缩 JPG', '取消', ...(shelf ? ['放到中转站'] : [])],
       cancelId: 3,
       defaultId: 3,
       message: '怎样处理拖入的图片？',
       detail: '识别与标注会先将图片保存到本机截图库。压缩只另存副本。',
     })
     if (result.response === 3 || privacyPaused(store.settings)) return ''
+    if (result.response === 4 && shelf) return shelf()
     if (result.response === 2) {
       const dest = await dialog.showSaveDialog({
         title: '保存压缩副本',
@@ -155,6 +157,14 @@ function problem(e: unknown) {
 function saved(id: string) {
   message = '新截图已收纳'
   events.emit('activity', { kind: 'captured', id })
+}
+export const availableCaptures = () => new Set(store.records.filter(r=>!r.deletedAt).map(r=>r.id))
+export function captureTitle(id:string) {
+  return store.records.find(r=>r.id===id&&!r.deletedAt)?.title
+}
+export function activeCapture(id:string) {
+  if (isCapturePaused() || !store.records.some(r=>r.id===id&&!r.deletedAt)) throw Error('已暂停或截图已移除。')
+  return store.imagePath(id)
 }
 export function capturesState() {
   return { ...store.state(), message }
@@ -428,7 +438,9 @@ export async function startCaptures() {
       if (typeof patch.favorite === 'boolean') safe.favorite = patch.favorite
       if (patch.deletedAt === null) safe.deletedAt = null
       else if (typeof patch.deletedAt === 'number') safe.deletedAt = Date.now()
+      const starred=safe.favorite===true&&store.records.some(r=>!r.deletedAt&&ids.includes(r.id)&&!r.favorite)
       await store.update(ids, safe)
+      if(starred)events.emit('activity',{kind:'favorite'})
       if (safe.deletedAt) await prune()
       notify()
       return capturesState()

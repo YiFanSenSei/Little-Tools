@@ -9,6 +9,8 @@ test('release audit excludes private files and detects synthetic sensitive strin
   assert.equal(forbidden('.env.example'),false);
   assert.equal(forbidden('tools/example/.env.example'),false);
   for (const name of ['data/.env.example','notes/.env.local','./test.txt','x/../y','a//b','/tmp/file',
+      'any/capture-groups.json','any/focus-clock.json','ocr-transient/item.png','assistant-tools.json',
+      'translation-v1/en-zh/vocab.model','model.partial','upload.part',
       'mail.txt:stream','src/PRN.txt','file.','folder/.runtime/private','any/desktop.lnk','favorites.json',
       'report-1234-22.json','guides.json','tracking.json','ignored.json','index.backup.jsonl','hotkey-config.json','pet-skins/face.png','screenshots/a.png','build-output/example.exe']) {
     assert.equal(forbidden(name), true, name);

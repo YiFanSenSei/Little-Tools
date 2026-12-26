@@ -20,6 +20,7 @@ import {
 } from './registry.mjs';
 import { nativeRuntime, install, openWindow, environment } from '../../../shared/local.mjs';
 import { backup, listBackups, within, backupId } from './backup.mjs';
+import { prepareDesktop } from './prepare.mjs';
 import { repoStatus, checkUpdate, applyUpdate } from './update.mjs';
 
 const execute = promisify(execFile);
@@ -238,30 +239,21 @@ export async function startRadar(config, settings) {
   return { message: '拾星已在运行。', url };
 }
 
-async function setupDesktop(config) {
+async function setupDesktop(config, notify, repair = false) {
   if (!onWindows) throw new Error('桌面助手需要 Windows。');
   if (config.standalone) {
+    if (repair) throw Error('自定义安装由本机维护，工具箱不会改写该目录。');
     if (!existsSync(config.packed) && !existsSync(config.runtime))
       throw new Error('本机桌面助手未安装，请检查自定义位置。');
     return;
   }
-  try {
-    await execute(process.execPath, ['scripts/run.mjs', 'ready'], {
-      cwd: config.desk,
-      env: childEnv(),
-      timeout: 15 * 60000,
-      windowsHide: true,
-      maxBuffer: 4194304,
-    });
-  } catch {
-    throw new Error(
-      '安装或构建失败，请检查 Git、npm 和 GitHub 网络，或进入桌面助手目录双击启动脚本查看详情。'
-    );
-  }
+  if (repair && !(await closed(config, 'desktop-assistant')))
+    throw Error('请先从托盘退出桌面助手，再单独修复。');
+  await prepareDesktop(config.desk, childEnv({ GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' }), repair, notify);
 }
 
-async function launchDesktop(config, settings) {
-  await setupDesktop(config);
+async function launchDesktop(config, settings, notify) {
+  await setupDesktop(config, notify);
   const args = settings ? ['--settings'] : [];
   const env = childEnv({ CAPTURE_DATA_DIR: config.deskData });
   delete env.ELECTRON_RUN_AS_NODE;
@@ -314,6 +306,7 @@ export function manager(config) {
             version: config.versions[item.id],
             supported: !!config.versions[item.id],
             backup: true,
+            repairable: item.id === 'desktop-assistant' && !config.standalone && onWindows,
             installed: isRadar || (item.id === 'desktop-assistant' && ready),
             port: isRadar ? config.port : item.defaultPort,
           };
@@ -339,9 +332,10 @@ export function manager(config) {
     if (type === 'window') {
       if (!onWindows) throw Error('此版本原生窗口需要 Windows，现可使用浏览器。');
       if (!nativeRuntime()) {
-        notify('正在安装独立窗口所需的锁定 Electron 运行时。');
+        notify('正在安装独立窗口所需的锁定 Electron 运行时。', 1, 2);
         await install(path.join(config.root, 'shared/window'), { electron: true });
       }
+      notify('正在启动独立窗口。', 2, 2);
       const mode = await openWindow('toolbox', 'http://127.0.0.1:' + config.toolboxPort + '/');
       return { message: mode === 'native' ? '已打开本机独立窗口。' : '已回退到系统浏览器。' };
     }
@@ -376,15 +370,27 @@ export function manager(config) {
       };
     }
     if (type === 'check') {
+      notify('正在检查分支与远程版本。', 1, 2);
+      checked = null;
       checked = await checkUpdate(config.root);
+      notify('已核对可用版本。', 2, 2);
       return { message: checked.message, canUpdate: !!checked.target, commit: checked.target?.slice(0, 9) };
     }
     if (type === 'update') {
+      notify('正在检查服务与本地更改。', 1, 3);
       const radar = config.issues?.['github-radar']
         ? { status: 'unavailable' }
         : await radarStatus(config.port, config.installation);
       if (radar.status === 'running' && within(config.root, config.radar))
         throw new Error('请先关闭或停止本仓库运行中的拾星，再更新源码。');
+      notify('正在确认各工具已经退出。', 2, 3);
+      const ids = Object.keys(config.versions).filter(id => id !== 'github-radar' &&
+        (id !== 'desktop-assistant' || (!config.standalone && onWindows)));
+      await Promise.all(ids.map(async id => {
+        if (!await closed(config, id))
+          throw Error('请先退出 ' + id + '，确认服务已停止后再更新。');
+      }));
+      notify('正在核对目标并快进更新。', 3, 3);
       const selected = checked;
       checked = null;
       return applyUpdate(config.root, selected);
@@ -422,16 +428,16 @@ export function manager(config) {
       const result = await runUtility(config.extra[id], type, notify);
       return showResult(config, id, result, browser);
     }
-    if (type === 'install' && id === 'desktop-assistant') {
-      notify('正在检查上游文件、安装依赖并构建，首次可能需要几分钟。');
-      await setupDesktop(config);
+    if (['install', 'repair'].includes(type) && id === 'desktop-assistant') {
+      await setupDesktop(config, notify, type === 'repair');
+      if (type === 'repair') return { message: '桌面助手修复完成，本机资料保持不变。' };
       return { message: '桌面助手已准备好，可以启动。' };
     }
     if (!['start', 'settings'].includes(type)) throw new Error('不支持的操作。');
     if (id === 'github-radar')
       return showResult(config, id, await startRadar(config, type === 'settings'), browser);
     notify('正在核对桌面助手的程序文件。');
-    return launchDesktop(config, type === 'settings');
+    return launchDesktop(config, type === 'settings', notify);
   }
   function run(input) {
     if (job?.running) throw Object.assign(new Error('请等待当前操作完成。'), { status: 409 });
@@ -443,6 +449,7 @@ export function manager(config) {
         'stop',
         'settings',
         'install',
+        'repair',
         'backup',
         'verify',
         'check',
@@ -451,14 +458,20 @@ export function manager(config) {
         'restore',
         'window',
       ].includes(input.type) ||
-      (['start', 'stop', 'settings', 'install', 'backup'].includes(input.type) &&
-        !Object.hasOwn(config.versions, input.id))
+      (['start', 'stop', 'settings', 'install', 'repair', 'backup'].includes(input.type) &&
+        (typeof input.id !== 'string' || !Object.hasOwn(config.versions, input.id))) ||
+      (input.type === 'repair' && !(input.id === 'desktop-assistant' ?
+        onWindows && !config.standalone : config.extra?.[input.id]?.requires?.length))
     ) {
       throw Object.assign(new Error('请使用工具箱中的操作。'), { status: 400 });
     }
+    const retry = ['start', 'install', 'settings', 'repair'].includes(input.type)
+      ? { type: input.type, id: input.id }
+      : ['check', 'update', 'window'].includes(input.type) ? { type: input.type === 'window' ? 'window' : 'check' } : null;
     job = { running: true, message: '正在处理…', nonce: Date.now() };
-    const notify = message => {
+    const notify = (message, step, total) => {
       job.message = message;
+      if (step && total) job.progress = { step, total };
     };
     void action(input, notify).then(
       result => {
@@ -469,7 +482,7 @@ export function manager(config) {
           error.code || error instanceof SyntaxError
             ? '本地操作失败，请检查文件权限、磁盘空间和数据完整性。'
             : error.message;
-        job = { ...job, message, running: false, failed: true };
+        job = { ...job, message, running: false, failed: true, retry };
       }
     );
     return job.nonce;

@@ -32,3 +32,11 @@
 - 复用窗口运行时无需共享业务数据。桌面助手在单独的 `.runtime/` 组装固定上游版本。拾星使用带目录哈希的 Windows 任务名。桌宠访问周报、状态和工具入口需要明确连接工具箱。
 - 发布脚本使用拾星的文件检查和 ZIP 模块。若移除拾星，请先将这些构建模块迁到根目录，并调整工具箱内置入口。
 - 根目录已有 CI 配置位于 `.github/workflows/`。工具目录内的模板仅用于独立导出。
+
+## 在桌面助手中增加工具
+
+先判断功能是否需要独立服务。可以独立运行的工具按上面的注册流程接入合集。在 `tools/desktop-assistant/overlay/electron/tool-policy.mjs` 和工具箱的助手桥接脚本中登记允许打开的入口，核对服务身份、页面隔离和关闭逻辑。新增工具不会因出现在 `tools.json` 中而自动获得桌面权限。
+
+只在桌面助手内处理的功能使用 `electron/tool-routing.mjs` 中的 `nativeNames` 和 `src/components/tool-list.ts`。沿用固定的工具 ID，避免用户已保存的排序、收藏和轮盘失效。通过主进程提供的窄接口处理文件，校验调用窗口，响应隐私暂停。截图交接应限定目标、大小和时效，禁止把本机绝对路径放入浏览器地址。同步更新测试、说明和源码清单。
+
+在合集根目录执行 `npm test` 和 `npm run privacy:check`。如果改动桌面助手，再运行 `npm run tool -- desktop-assistant test`、`npm run tool -- desktop-assistant build` 和 `npm run tool -- desktop-assistant check:interaction`。发布只使用[核验后的附件目录](RELEASE.md)。

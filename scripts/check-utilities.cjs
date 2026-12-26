@@ -58,10 +58,10 @@ app
         src + ' timed out. ' + (await js('document.body.innerText.slice(0,600)')) + ' / ' + errors.join('|')
       );
     };
-    const open = async server => {
+    const open = async (server, embedded = false) => {
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
-      await win.loadURL('http://127.0.0.1:' + server.address().port + '/');
+      await win.loadURL('http://127.0.0.1:' + server.address().port + '/' + (embedded?'?assistant=dark':''));
       await js(`window.confirm=()=>true;window.prompt=()=> 'Synthetic';window.results=[];
       HTMLAnchorElement.prototype.click=async function(){if(this.download){const blob=await(await fetch(this.href)).blob();
         results.push({name:this.download,blob,bytes:new Uint8Array(await blob.arrayBuffer())})}};
@@ -140,8 +140,28 @@ app
           service.close = () => transfer.close();
         }
         const server = localServer(tool, service);
-        await open(server);
+        const delivery = ['image-studio', 'pdf-kit', 'lan-drop'].includes(item.id);
+        await open(server, delivery);
         await until('!!document.querySelector("#app>*")');
+        if (delivery) {
+          await until('document.documentElement.dataset.fileInbox===' + JSON.stringify(item.id));
+          await js(`window.sendTestFiles=async()=>{
+            const file=await picture();
+            const entry={name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),type:file.type};
+            window.postMessage({ kind:'little-tools-inbox', files:[entry,entry] },location.origin);
+          };true`);
+          await js('sendTestFiles()');
+          await until({
+            'image-studio':'document.querySelector("#summary").textContent.includes("已选 2 张")',
+            'pdf-kit':'document.querySelector("#mode").value==="images" && document.querySelectorAll("#list .tile").length===2',
+            'lan-drop':'document.querySelector("#waiting strong").textContent.includes("待发送 2 项")'
+          }[item.id]);
+          await js('sendTestFiles()');
+          await until('document.documentElement.dataset.inboxState==="waiting"');
+          await click('#assistant-inbox button:last-child');
+          await until('document.documentElement.dataset.inboxState==="ready"');
+          cases.push(item.id+'-delivery');
+        }
         await wait(200);
         if (item.id === 'file-organizer') {
           await click('#preview');
@@ -149,10 +169,18 @@ app
           assert.ok(await js('document.body.textContent.includes("设计图/example.dxf")'));
         }
         if (item.id === 'image-studio') {
-          await js(`(async()=>putFiles('#files',[await picture(),await picture()]))()`);
+          assert.equal(await js('document.querySelectorAll("#results .tile").length'),2);
           await js(`put('#scale',50);put('#format','jpg')`);
-          await click('#process');
-          await until('document.querySelectorAll("[data-save]").length===2');
+          // Restore normal background scheduling in the hidden test window.
+          // HTMLImageElement.decode can otherwise pass in QA but stall when a tab is detached.
+          web.setBackgroundThrottling(true);
+          try {
+            await click('#process');
+            await until('document.querySelectorAll("[data-save]").length===2');
+            cases.push('image-studio-background');
+          } finally {
+            web.setBackgroundThrottling(false);
+          }
           await click('[data-save]');
           await until('results.length===1');
           assert.equal(await js('results[0].bytes[0]'), 255);
@@ -171,10 +199,16 @@ app
         }
         if (item.id === 'pdf-kit') {
           await until('!!window.PDFLib');
-          await js(`put('#mode','images');(async()=>putFiles('#files',[await picture(),await picture()]))()`);
+          assert.equal(await js('document.querySelector("#mode").value'),'images');
           await until('document.querySelectorAll("#list .tile").length===2');
-          await click('#build');
-          await until('!document.querySelector("#result").hidden');
+          web.setBackgroundThrottling(true);
+          try {
+            await click('#build');
+            await until('!document.querySelector("#result").hidden');
+            cases.push('pdf-kit-background');
+          } finally {
+            web.setBackgroundThrottling(false);
+          }
           await click('#save');
           await until('results.length===1');
           await js(
@@ -211,8 +245,11 @@ app
           assert.equal(await js('pdfCount(4)'), 2);
         }
         if (item.id === 'lan-drop') {
+          assert.equal(await js('document.querySelector("#live").hidden'),true);
           await click('#open');
           await until('document.querySelector("#qr").naturalWidth>0');
+          await until('document.querySelector("#transfer-files").files.length===2');
+          assert.equal(await js('document.querySelectorAll("#entries button").length'),0);
           await js(`put('#message','loopback sample')`);
           await click('#send');
           await until('document.querySelector("#entries textarea")?.value==="loopback sample"');
@@ -236,6 +273,8 @@ app
             for (let i = 0; i < 80 && !(await mobile('!!document.querySelector("#entries textarea")')); i++)
               await wait(50);
             assert.equal(await mobile('location.hash'), '');
+            assert.equal(await mobile('document.querySelectorAll("#entries button").length'), 2);
+            assert.equal(await js('document.querySelector("#waiting").hidden'),true);
             assert.equal(
               await mobile('document.querySelector("#entries textarea")?.value'),
               'loopback sample'
@@ -282,8 +321,16 @@ app
         console.log('PASS', item.id);
       }
       const { createServer } = await imp('tools/toolbox/server.mjs');
+      let simulatedJob;
       const api = {
+        run: input => {
+          assert.equal(input.id,'pdf-kit');
+          assert.equal(input.type,'repair');
+          simulatedJob = {message:'已修复',running:false,nonce:17};
+          return 17;
+        },
         state: async () => ({
+          job: simulatedJob,
           app: 'little-tools',
           node: '24',
           nodeReady: true,
@@ -299,6 +346,7 @@ app
               version: '1',
               supported: true,
               installed: true,
+              repairable: ['desktop-assistant','pdf-kit','lan-drop'].includes(item.id),
               backup: true,
               status: 'ready',
               port: item.defaultPort,
@@ -322,6 +370,17 @@ app
         require('../tools/toolbox/package.json').version
       );
       await check('toolbox-home');
+      assert.equal(await js('document.querySelectorAll("[data-run=repair]").length'),3);
+      simulatedJob = {running:true,message:'安装依赖',progress:{step:2,total:4}};
+      await click('#refresh');
+      await until('document.querySelector("#stage").textContent.includes("2 / 4")');
+      assert.equal(await js('document.querySelector("[data-run=repair]").disabled'),true);
+      simulatedJob = {...simulatedJob,running:false,failed:true,retry:{type:'repair',id:'pdf-kit'},message:'磁盘空间不足'};
+      await until('!!document.querySelector("#retry [data-run=repair]")');
+      await check('toolbox-retry');
+      await click('#retry button');
+      await until('document.querySelector("#notice").textContent==="已修复"');
+      assert.equal(await js('document.querySelector("#progress").hidden'), true);
       await click('#meter');
       await until('document.querySelectorAll("#stats tr").length===11');
       await check('toolbox');

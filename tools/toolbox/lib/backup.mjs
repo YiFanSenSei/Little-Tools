@@ -20,7 +20,7 @@ const approved = {
     /^trending-(?:weekly|daily|monthly)\.json$/,
   ],
   'desktop-assistant': [
-    /^(?:pet-config|hotkey-config|clipboard-history)\.json$/,
+    /^(?:pet-config|hotkey-config|clipboard-history|capture-groups|focus-clock)\.json$/,
     /^pet-skins\/[0-9a-f]{64}\.(?:json|png|jpg|gif|webp)$/,
     /^captures\/index(?:\.backup)?\.jsonl?$/,
     /^captures\/images\/[0-9a-f-]{36}\.png$/,

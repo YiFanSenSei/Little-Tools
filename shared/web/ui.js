@@ -111,6 +111,45 @@ async function start() {
       note('已退出，可关闭本页。');
     }
   });
+  function inbox(accept, canStart) {
+    if (!embedded || !['pdf-kit', 'image-studio', 'lan-drop'].includes(info.id)) return;
+    const tray = document.createElement('section');
+    tray.className = 'panel';
+    tray.id = 'assistant-inbox';
+    tray.hidden = true;
+    tray.innerHTML = '<div class="row"><strong></strong><button class="primary">加入列表</button><button>取消接收</button></div>';
+    $('#app').prepend(tray);
+    const [add, cancel] = tray.querySelectorAll('button');
+    let queued = [], pending = false;
+    const render = () => {
+      tray.hidden = !queued.length && !pending;
+      document.documentElement.dataset.inboxState = pending ? 'receiving' : queued.length ? 'waiting' : 'ready';
+      tray.querySelector('strong').textContent = pending ? '正在接收…' : '桌面助手待接收 ' + queued.length + ' 项';
+      cancel.disabled = add.disabled = pending;
+    };
+    cancel.onclick = () => { queued = []; render(); };
+    add.onclick = async () => {
+      if (pending || !queued.length) return;
+      pending = true;
+      render();
+      const items = queued.splice(0);
+      try { await accept(items); }
+      catch (e) { note(e.message, true); }
+      finally { pending = false; render(); }
+    };
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== window || event.data?.kind !== 'little-tools-inbox') return;
+      const rows = event.data.files;
+      if (!Array.isArray(rows) || !rows.length || pending || queued.length)
+        return note('还有待接收文件，处理完后请重新发送。', true);
+      queued = rows.map(row => new File([row.bytes], row.name, { type: row.type }));
+      render();
+      if (canStart()) add.click();
+      else tray.scrollIntoView({ block: 'nearest' });
+    });
+    render();
+    document.documentElement.dataset.fileInbox = info.id;
+  }
   const { mount } = await import('/app.js');
   await mount({
     $,
@@ -123,6 +162,7 @@ async function start() {
     on,
     save,
     drop,
+    inbox,
     app: $('#app'),
     native: window.localWindow,
   });

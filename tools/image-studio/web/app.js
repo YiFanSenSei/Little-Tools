@@ -1,5 +1,5 @@
 import { convert, archive } from '/media.js';
-export function mount({ $, app, on, drop, bytes, note, esc, save }) {
+export function mount({ $, app, on, drop, inbox, bytes, note, esc, save }) {
   let files = [],
     output = [],
     busy = false,
@@ -21,6 +21,11 @@ export function mount({ $, app, on, drop, bytes, note, esc, save }) {
     $('#results').replaceChildren();
     $('#archive').hidden = true;
   };
+  inbox?.(items => {
+    if (busy) throw Error('正在处理，请完成后再发送。');
+    if (output.length && !confirm('追加图片会清空现有转换结果，是否已保存？')) return;
+    add(items);
+  }, () => !files.length && !busy);
   function add(items) {
     if (busy) return;
     if (

@@ -23,6 +23,7 @@
     "binaryAssets": "binary-assets.json",
     "commands": [
       "setup",
+      "repair",
       "start",
       "dev",
       "build",

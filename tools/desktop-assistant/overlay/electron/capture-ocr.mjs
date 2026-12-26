@@ -20,7 +20,13 @@ function Wait-Operation($operation, [Type] $resultType) {
   $task = $method.MakeGenericMethod($resultType).Invoke($null, @($operation))
   return $task.GetAwaiter().GetResult()
 }
-$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+$engine = $null
+if ($env:LOCAL_CAPTURE_LANGUAGE) {
+  $null = [Windows.Globalization.Language, Windows.Globalization, ContentType=WindowsRuntime]
+  $language = [Windows.Globalization.Language]::new($env:LOCAL_CAPTURE_LANGUAGE)
+  $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($language)
+}
+if (!$engine) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }
 if (!$engine) { [Console]::Write("NO_LANGUAGE"); exit 0 }
 $file = Wait-Operation ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:LOCAL_CAPTURE_OCR)) ([Windows.Storage.StorageFile])
 $stream = Wait-Operation ($file.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
@@ -52,13 +58,13 @@ try {
 } finally { $stream.Dispose() }
 `
 
-export async function recognize(file) {
+export async function recognize(file, language='') {
   if (process.platform !== 'win32') throw new Error('本机文字识别需要 Windows 10 或更高版本。')
   let result
   try {
     const powershell = join(process.env.SystemRoot || '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
     const { stdout } = await run(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
-      env: { ...process.env, LOCAL_CAPTURE_OCR: file }, windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024
+      env: { ...process.env, LOCAL_CAPTURE_OCR: file, LOCAL_CAPTURE_LANGUAGE: ['en-US','zh-Hans-CN'].includes(language)?language:'' }, windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024
     })
     result = stdout.trim()
     if (!['NO_LANGUAGE', 'TOO_LARGE'].includes(result)) {

@@ -1,0 +1,12 @@
+{
+  "name": "little-tools-role-builder",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Offline build tools for the three optional character packs",
+  "dependencies": {
+    "gifenc": "1.0.3",
+    "pngjs": "7.0.0"
+  }
+}

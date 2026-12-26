@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { dependencyFingerprint, verifyInstalledVersions, electronExecutable, verifyRuntimeFile } from '../scripts/validate-dependencies.mjs';
-import { ensureDependencies, fingerprintFiles, matchesStamp, windowsProxy } from '../scripts/setup.mjs';
+import { completeRenderer, ensureDependencies, fingerprintFiles, matchesStamp, windowsProxy } from '../scripts/setup.mjs';
 
 async function fixture(callback) {
   const root = await mkdtemp(path.join(tmpdir(), 'little-tools-dependency-'));
@@ -93,6 +93,17 @@ test('detects missing or corrupt renderer files and untrusted cache entries', ()
   assert.equal(await matchesStamp(root, stamp, 'xyz', files), false);
   await assert.rejects(fingerprintFiles(root, ['../outside']), /Unsafe/);
 }));
+
+test('does not accept a cached build missing a lazy tool or the offline media core', () => {
+  const files = ['index', 'App', 'Pet', 'matte-worker', 'media-worker'].map(name => 'dist/assets/' + name + '-1_w-Z.js');
+  files.push('dist/assets/ffmpeg-core-aZ_1-3.wasm');
+  assert.equal(completeRenderer(files), true);
+  assert.equal(completeRenderer(null), false);
+  for (const name of files) {
+    const remaining = files.filter(file => file !== name);
+    assert.equal(completeRenderer([...remaining, remaining[0], 'tmp/' + name]), false);
+  }
+});
 
 test('Windows proxy settings accept explicit HTTP and HTTPS entries', () => {
   assert.equal(windowsProxy('HTTP=localhost:8080; HTTPS=localhost:9090;'), 'http://localhost:9090/');

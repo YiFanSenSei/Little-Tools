@@ -89,11 +89,15 @@ test('desktop backup includes only explicit profile records, screenshots, thumbn
   await write('profile/captures/index.json', { records: [] });
   await write('profile/captures/index.backup.jsonl', '');
   await write('profile/clipboard-history.json', []);
+  await write('profile/capture-groups.json', []);
+  await write('profile/focus-clock.json', {});
+  await write('profile/translation-v1/data.bin', 'ignore');
+  await write('profile/capture-groups.json.tmp', 'ignore');
   await write('profile/Cache/unrelated', 'ignore');
   await write('profile/captures/images/private.png', 'ignore');
   const result = await backup('desktop-assistant', source, output);
-  assert.equal(result.count, 5);
-  assert.equal((await verifyBackup(output, result.key)).count, 5);
+  assert.equal(result.count, 7);
+  assert.equal((await verifyBackup(output, result.key)).count, 7);
   await assert.rejects(backup('unknown', source, output));
 });
 

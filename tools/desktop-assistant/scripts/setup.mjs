@@ -17,6 +17,14 @@ const dependencyStamp = path.join(runtime, 'dependencies.txt');
 const buildStamp = path.join(runtime, 'built.json');
 const sha = data => createHash('sha256').update(data).digest('hex');
 
+// IPC carries only enumerated milestones. Keep npm output and local paths in the terminal.
+const steps = ['source', 'upstream', 'patch', 'art', 'packages', 'npm', 'runtime', 'build', 'verify'];
+function milestone(step) {
+  if (!steps.includes(step)) throw new Error('Unknown preparation phase');
+  if (process.connected && process.send) process.send({ step }, () => {});
+  else console.log('[' + (steps.indexOf(step) + 1) + '/' + steps.length + '] ' + step);
+}
+
 function capture(command, args, cwd = root, env = process.env) {
   const r = spawnSync(command, args, { cwd, env, windowsHide: true, maxBuffer: 16 * 1024 ** 2 });
   if (r.error || r.status !== 0) throw new Error(`${command} failed: ${r.error?.message || r.stderr?.toString() || r.status}`);
@@ -135,6 +143,7 @@ async function networkEnv() {
 }
 
 async function assemble(upstream, files, digest, getEnv) {
+  milestone('upstream');
   console.log('Assembling Desktop Assistant from the pinned upstream and reviewed overlay...');
   if (!existsSync(path.join(base, '.git'))) {
     await mkdir(base, { recursive: true });
@@ -145,6 +154,7 @@ async function assemble(upstream, files, digest, getEnv) {
     await run('git', ['fetch', '--depth=1', upstream.repository, upstream.commit], { cwd: base, env: await getEnv() });
   }
 
+  milestone('patch');
   const names = capture('git', ['ls-tree', '-rz', '--name-only', upstream.commit], base).toString().split('\0').filter(Boolean);
   await mkdir(appDir, { recursive: true });
   await invalidate(preparedStamp);
@@ -162,6 +172,7 @@ async function assemble(upstream, files, digest, getEnv) {
     await copyFile(path.join(overlay, name), destination);
   }
 
+  milestone('art');
   const classicName = 'src/assets/whale-girl.png';
   const classic = path.join(appDir, classicName);
   const verified = async () => sha(await readFile(classic)) === upstream.classicAsset.sha256;
@@ -208,7 +219,8 @@ export async function ensureDependencies(directory, lock, previous, install) {
   return fingerprint;
 }
 
-export async function prepare({ install = true } = {}) {
+export async function prepare({ install = true, repair = false } = {}) {
+  milestone('source');
   const upstream = JSON.parse(await readFile(path.join(root, 'upstream.json'), 'utf8'));
   if (!/^[a-f0-9]{40}$/.test(upstream.commit)) throw new Error('Invalid upstream revision');
   const files = await sourceFiles(overlay);
@@ -216,20 +228,23 @@ export async function prepare({ install = true } = {}) {
   await mkdir(runtime, { recursive: true });
   let network;
   const getEnv = () => network ??= networkEnv();
-  const previous = install ? await previousDependencies() : null;
+  const previous = install && !repair ? await previousDependencies() : null;
   const required = ['package.json', 'package-lock.json', 'src/assets/whale-girl.png', 'electron/main.ts', 'electron/preload.ts', ...files];
-  if (!await matchesStamp(appDir, await readStamp(preparedStamp), digest, required)) {
+  if (repair || !await matchesStamp(appDir, await readStamp(preparedStamp), digest, required)) {
     await assemble(upstream, files, digest, getEnv);
   }
   if (install) {
+    milestone('packages');
     const lock = JSON.parse(await readFile(path.join(appDir, 'package-lock.json'), 'utf8'));
     const fingerprint = await ensureDependencies(appDir, lock, previous, async () => {
       await invalidate(dependencyStamp);
       await invalidate(buildStamp);
       const env = await getEnv();
-      await npm(['ci', '--ignore-scripts', '--include=dev', '--no-audit', '--no-fund'], { env });
+      milestone('npm');
+      await npm(['ci', '--prefer-offline', '--fetch-retries=2', '--ignore-scripts', '--include=dev', '--no-audit', '--no-fund'], { env });
       // Current Electron releases install the native binary on first use.
       // Download it explicitly and keep the checksums from the pinned npm package.
+      milestone('runtime');
       const installEnv = { ...env };
       for (const key of Object.keys(installEnv)) {
         if (/^(?:npm_config_)?electron_use_remote_checksums$/i.test(key)) delete installEnv[key];
@@ -251,15 +266,36 @@ export async function prepare({ install = true } = {}) {
   return { appDir, digest, env: process.env };
 }
 
+// A successful Vite exit alone cannot guarantee the lazy tools are usable.
+// Hashes vary by platform and build, so check stable entry names and media types.
+export function completeRenderer(files) {
+  if (!Array.isArray(files)) return false;
+  const names = new Set(files);
+  const present = pattern => [...names].some(file => typeof file === 'string' && pattern.test(file));
+  return [
+    /^dist\/assets\/index-[\w-]+\.js$/,
+    /^dist\/assets\/App-[\w-]+\.js$/,
+    /^dist\/assets\/Pet-[\w-]+\.js$/,
+    /^dist\/assets\/matte-worker-[\w-]+\.js$/,
+    /^dist\/assets\/media-worker-[\w-]+\.js$/,
+    /^dist\/assets\/ffmpeg-core-[\w-]+\.wasm$/,
+  ].every(present);
+}
+
 export async function ready(options) {
   const state = await prepare(options);
-  const required = ['dist/index.html', 'dist-electron/main.js', 'dist-electron/preload.js'];
-  if (!await matchesStamp(appDir, await readStamp(buildStamp), state.digest, required)) {
+  milestone('build');
+  const required = ['dist/index.html', 'dist-electron/main.js', 'dist-electron/preload.js',
+    'dist/offline-language/translator-worker.js', 'dist/offline-language/bergamot-translator-worker.js',
+    'dist/offline-language/bergamot-translator-worker.wasm'];
+  const stamp = await readStamp(buildStamp);
+  if (!completeRenderer(stamp?.files) || !await matchesStamp(appDir, stamp, state.digest, required)) {
     await invalidate(buildStamp);
     await npm(['run', 'build'], { env: state.env });
+    milestone('verify');
     const assets = await sourceFiles(path.join(appDir, 'dist/assets'), 'dist/assets/');
-    if (!assets.some(name => name.endsWith('.js'))) throw new Error('The renderer build is incomplete.');
+    if (!completeRenderer(assets)) throw new Error('The renderer or offline media build is incomplete.');
     await recordFiles(buildStamp, state.digest, [...required, ...assets]);
-  }
+  } else milestone('verify');
   return state;
 }

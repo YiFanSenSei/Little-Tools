@@ -1,5 +1,13 @@
 # 第三方组件与素材
 
+## 本机媒体和翻译组件
+
+应用构建时从 npm 锁定清单取得以下组件。公开源码包内不附带它们的编译文件或翻译模型。
+
+- [@ffmpeg/core 0.12.10](https://github.com/ffmpegwasm/ffmpeg.wasm) 通过 Web Worker 在本机转换媒体。该 npm 包声明为 GPL-2.0-or-later。参考 [FFmpeg 项目](https://ffmpeg.org/)和[许可文本](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)。
+- [@browsermt/bergamot-translator 0.4.9](https://github.com/browsermt/bergamot-translator/blob/main/wasm/module/README.md) 提供本地翻译 Worker。应用使用原版构建资源，npm 包声明为 [MPL-2.0](https://www.mozilla.org/MPL/2.0/)。
+- 可选语言数据按 [Mozilla 公开模型清单](https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records)的文件名、大小和 SHA-256 校验。应用在用户点击安装后，按方向从 Mozilla 附件服务下载到本机。清单记录在 `electron/language-files.json`。这些数据不按本项目的 MIT 许可分发。
+
 ## GIF 编码器
 
 局部录屏使用 [gifenc](https://github.com/mattdesl/gifenc) 1.0.3。Copyright (c) 2017 Matt DesLauriers，按 MIT 许可使用，随应用附带 [完整授权文本](licenses/gifenc-MIT.txt)。
@@ -14,7 +22,7 @@
 - `src/assets/pets/claude/` 为秋菊，专属动作为翻书。
 - `src/assets/pets/gemini/` 为星猫，专属动作为捧星。
 
-每套含 `idle.png`、`dance.png`、`rest.png` 和 `special.png`，每张 12 帧。源码目录的 `docs/companions.png` 为这三套图集的应用预览。原始设定图和个人上传形象不随项目提供。
+每套含 `idle.png`、`dance.png`、`rest.png`、`special.png`、`desk.png`、`snow.png`、`play.png`、`winter-play.png`、`stride.png` 和 `winter-stride.png`，每张 12 幅原画。源码目录的 `docs/companions.png` 与 `docs/companions.gif` 为角色预览。`docs/workflow.gif` 由隔离测试窗口生成，只包含示例卡片。可选角色 ZIP 由相同图集导出。原始设定图和个人上传形象不随项目提供。
 
 图集与预览随本项目提供给用户运行和体验桌宠，代码的 MIT 许可不覆盖这些图片。项目未另行授予独立分发或商业使用许可。各文件的字节数与 SHA-256 见源码目录的 `binary-assets.json`。
 

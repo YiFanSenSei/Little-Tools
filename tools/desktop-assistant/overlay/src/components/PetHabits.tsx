@@ -28,6 +28,7 @@ export function PetHabits({
     setModel(pet.habits?.model || '')
   }, [pet.habits?.model])
   if (!pet.habits || !pet.growth) return null
+  const portrait = ['builtin:gpt', 'builtin:claude', 'builtin:gemini'].includes(pet.skinKey)
   const opts = pet.habits,
     g = pet.growth
   function save(habits: Partial<Habits>) {
@@ -41,6 +42,8 @@ export function PetHabits({
       <p className="pet-hint">
         经验 {g.points} {g.next ? ' / ' + g.next : ' · 已满级'}，今日 +{g.today}
         /12。按住头部来回轻抚，长按抱抱，三连击跳舞。
+        <br />
+        配合单击，Shift 比心、Alt 击掌、Ctrl 捉迷藏。
       </p>
       <div className="pet8-choices">
         {outfits.map((id, i) => (
@@ -68,6 +71,69 @@ export function PetHabits({
         ))}
       </div>
       <label className="pet-switch">
+        <span>
+          <strong>动作帧率上限</strong>
+          <small>适配当前屏幕，空闲时减少更新。</small>
+        </span>
+        <select
+          aria-label="动作帧率上限"
+          value={opts.frameRate ?? 240}
+          disabled={busy}
+          onChange={e => save({ frameRate: Number(e.target.value) as Habits['frameRate'] })}
+        >
+          <option value="240">跟随屏幕 · 240 帧内</option>
+          <option value="120">高刷 · 120 帧</option>
+          <option value="60">流畅 · 60 帧</option>
+          <option value="30">省电 · 30 帧</option>
+        </select>
+      </label>
+      <h2>衣橱与伙伴</h2>
+      <label className="pet-switch">
+        <span>
+          <strong>服装</strong>
+          <small>白龙、秋菊与星猫有独立冬装动作</small>
+        </span>
+        <select value={opts.clothes} disabled={busy} onChange={e => save({ clothes: e.target.value })}>
+          <option value="base">原装</option>
+          <option value="snow">冬日限定</option>
+          <option value="auto">随节日切换</option>
+        </select>
+      </label>
+      <label className="pet-switch">
+        <span>
+          <strong>待机表情</strong>
+          <small>{portrait ? '互动结束后恢复' : '适用于三位新角色'}</small>
+        </span>
+        <select disabled={busy} value={opts.expression} onChange={e => save({ expression: e.target.value })}>
+          <option value="auto">自然</option>
+          <option value="smile">微笑</option>
+          <option value="wink">俏皮</option>
+          <option value="calm">闭眼</option>
+        </select>
+      </label>
+      <label className="pet-switch">
+        <span>
+          <strong>同行伙伴</strong>
+          <small>点击轮流问好、比心、跳舞或小跑，移动后跟上</small>
+        </span>
+        <select value={opts.buddy} disabled={busy} onChange={e => save({ buddy: e.target.value })}>
+          <option value="">单独陪伴</option>
+          {[
+            ['gpt', '白龙'],
+            ['claude', '秋菊'],
+            ['gemini', '星猫'],
+          ].map(([id, label]) => (
+            <option key={id} disabled={pet.skinKey === 'builtin:' + id} value={id}>
+              {label}
+              {pet.skinKey === 'builtin:' + id ? ' · 主宠' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      {opts.buddy && pet.skinKey === 'builtin:' + opts.buddy && (
+        <small>当前伙伴与主宠相同，暂时只显示一位。</small>
+      )}
+      <label className="pet-switch">
         <strong>落脚点</strong>
         <select value={opts.walk} onChange={e => save({ walk: e.target.value as Habits['walk'] })}>
           <option value="stay">留在原处</option>
@@ -78,6 +144,10 @@ export function PetHabits({
       </label>
       {(
         [
+          ['powerSave', '空闲省电', '电脑空闲两分钟后暂停待机、追逐和漫游，操作后恢复'],
+          ['wheel', '右键快捷轮盘', 'Shift 加右键仍可打开完整菜单，置顶工具优先显示'],
+          ['wheelKey', 'Ctrl + Alt + W', '从键盘呼出快捷轮盘'],
+          ['searchKey', 'Ctrl + Alt + K', '从任何窗口打开万能搜索'],
           ['avoid', '主动让路', '鼠标从身旁经过时挪开，停在身上仍可点击'],
           ['quiet', '全屏时安静', '暂时隐藏桌宠和可见贴图，暂停收图音效'],
           ['advice', '截图小提示', '连续截图或图库接近上限时提醒'],

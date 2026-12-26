@@ -2,7 +2,7 @@ import { readFile, lstat, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { findings, forbidden, gitExtras, sourceBytes } from '../tools/github-radar/scripts/privacy-check.mjs';
+import { findings, forbidden, gitFiles, sourceBytes } from '../tools/github-radar/scripts/privacy-check.mjs';
 import { zip } from '../tools/github-radar/scripts/zip.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -80,9 +80,13 @@ for (const name of [...approved].sort()) {
   if (release) entries.push({ name: 'Little-Tools/' + name, data: bytes });
 }
 
-const extra = await gitExtras(root, approved);
-if (extra === null) console.log('Source archive detected. Checking allowlisted contents without Git history.');
-else for (const name of extra) issues.push(`${name}: unreviewed-or-private-file`);
+const listed = await gitFiles(root);
+if (listed === null) {
+  console.log('Source archive detected. Checking allowlisted contents without Git history.');
+} else {
+  for (const name of listed) if (!approved.has(name)) issues.push(`${name}: unreviewed-or-private-file`);
+  for (const name of approved) if (!listed.has(name)) issues.push(`${name}: approved-source-ignored-by-git`);
+}
 
 async function saveArchive() {
   const output = path.join(root, 'release');

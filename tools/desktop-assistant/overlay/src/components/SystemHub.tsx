@@ -2,13 +2,10 @@ import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { catalog, type Item, type ToolStatus } from '../../electron/tool-policy.mjs'
 import './SystemHub.css'
 
-type Builtin = 'launcher' | 'clipboard' | 'file-search' | 'notes'
-const local: (Item & { id: Builtin })[] = [
-  { id: 'launcher', title: '应用启动器', hint: '自定义常用应用', icon: 'apps', tone: 'violet', keywords: '快速启动 程序 计算器' },
-  { id: 'clipboard', title: '剪贴板管理', hint: '查找复制过的文字', icon: 'clipboard', tone: 'mint', keywords: '历史 粘贴' },
-  { id: 'file-search', title: '文件搜索', hint: '按名称查找文件', icon: 'search', tone: 'blue', keywords: '查询' },
-  { id: 'notes', title: '快速笔记', hint: '记录想法，自动保存', icon: 'notes', tone: 'gold', keywords: '记事 文字 草稿' },
-]
+import {local, tools, layout, layoutKey,type Layout,type Builtin, nativeTools} from './tool-list'
+import { Workbench } from './Workbench'
+import './Workbench.css'
+
 const line: Record<string,string> = {
   folder: 'M3 8v-2a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 9h17.5a1 1 0 0 1 1 1.2L20 18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L2 10a1 1 0 0 1 1-1ZM8 14h7m-7 3h4',
   image: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 17l6-6 6 6 3-3 3 3M17 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -22,6 +19,13 @@ const line: Record<string,string> = {
   clipboard: 'M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 3h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM8 12h8m-8 4h6',
   search: 'M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0Zm-2 5.5 5.5 5.5',
   notes: 'M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6M17 4l3 3M8 16l1-4L19 2l3 3-10 10-4 1Z',
+  shelf:'M3 15h5l2 3h4l2-3h5M5 7l-3 8v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4l-3-8M12 2v11m-4-4 4 4 4-4',
+  scroll:'M5 8V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M5 16v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4M12 6v12m-3-9 3-3 3 3m-6 6 3 3 3-3M2 12h4m12 0h4',
+  color:'m15 5 3-3 4 4-3 3m-6-5 7 7M14 6 4 16v3l-2 3 4-2h2L18 10M9 12h6',
+  lang:'M2 5h12M8 2v3M4 8c1 4 4 7 8 8M12 5c-1 5-4 10-10 13m10 3 5-13 5 13m-8-4h6',
+  cut:'M4 9V4h5M15 4h5v5M4 15v5h5M15 20h5v-5M8 14l8-8M8 9h.1m7.9 6h.1M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+  play:'M9 7v10l8-5-8-5ZM2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0',
+  timer:'M4 14a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 10v4l3 2m-5-14h4m-2 0v4m7 1 2-2',
   settings: 'M3 7h8m6 0h4M3 17h4m6 0h8M17 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-4 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   pop: 'M14 3h7v7m0-7L10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5',
   close: 'M5 5l14 14M5 19 19 5',
@@ -41,11 +45,26 @@ const connection = {
   broken: '上次的目录不可用，请重新选择',
 }
 
-export function SystemHub({ onBuiltin, toolId, onHandled }: {
+export function SystemHub({ onBuiltin, toolId, ticket, onHandled }: {
   onBuiltin: (view: Builtin) => void
   toolId?: string
+  ticket?: string
   onHandled: () => void
 }) {
+  const [prefs,saveLayout]=useState(layout)
+  const [customize,edit]=useState(false)
+  const [work,setWork]=useState<{id:string;key?:string}>()
+  function save(next:Layout){
+    saveLayout(next)
+    try{localStorage.setItem(layoutKey,JSON.stringify(next))}catch{say('无法保存偏好，请检查本机空间。')}
+  }
+  const remember=(id:string)=>save({...prefs,recent:[id,...prefs.recent.filter(x=>x!==id)].slice(0,5)})
+  function openPage(id:string,key?:string) {
+    const builtin=local.find(t=>t.id===id)
+    if(builtin){remember(id);onBuiltin(builtin.id);return}
+    if(nativeTools.some(t=>t.id===id)){remember(id);setWork({id,key});return}
+    void request('open',id,key)
+  }
   const [active, setActive] = useState<Item | null>(null)
   const [info, setInfo] = useState<ToolStatus | null>(null)
   const [notice, say] = useState('')
@@ -57,7 +76,7 @@ export function SystemHub({ onBuiltin, toolId, onHandled }: {
   const live = useRef(true)
   const launched = useRef(false)
   const requestInFlight = useRef(false)
-  function back() { setActive(null); say('') }
+  function back() { setWork(undefined);setActive(null); say('') }
   function update(value: ToolStatus) {
     if (!live.current) return
     setInfo(value)
@@ -78,7 +97,7 @@ export function SystemHub({ onBuiltin, toolId, onHandled }: {
     if (toolId && !launched.current && info && !busy) {
       launched.current = true
       onHandled()
-      void request('open', toolId)
+      openPage(toolId,ticket)
     }
   }, [toolId, info, busy])
   useLayoutEffect(() => {
@@ -101,16 +120,17 @@ export function SystemHub({ onBuiltin, toolId, onHandled }: {
       api.placeTool(null)
     }
   }, [active, notice])
-  async function request(action: 'choose' | 'forget' | 'open' | 'close' | 'separate', id = '') {
+  async function request(action: 'choose' | 'forget' | 'open' | 'close' | 'separate', id = '', key?:string) {
     if (requestInFlight.current) return
     requestInFlight.current = true
     say('')
     setBusy(id || action)
     try {
-      const result = await api.systemTools(action, id, dark())
+      const result = await api.systemTools(action, id, dark(),key)
       if (!live.current) return
       update(result)
       if (result.result === 'embedded') {
+        remember(id)
         if (result.open.includes(id)) setActive(catalog.find(item => item.id === id) || null)
         configure(false)
       } else if (result.result === 'browser') say('已用浏览器打开。全局热键和置顶需要独立窗口。')
@@ -120,6 +140,7 @@ export function SystemHub({ onBuiltin, toolId, onHandled }: {
     } catch (error) { say(failure(error)) }
     finally { requestInFlight.current = false; if (live.current) setBusy('') }
   }
+  if (work) return <Workbench key={work.key||work.id} id={work.id} token={work.key} back={back}/>
   if (active) {
     return <section className="hub9-view" aria-label={active.title}>
       <div className="hub9-bar">
@@ -139,20 +160,29 @@ export function SystemHub({ onBuiltin, toolId, onHandled }: {
   const terms = search.trim().toLowerCase().split(/\s+/)
   const matched = (item: Item) => terms.every(word =>
     (item.title + ' ' + item.hint + ' ' + item.keywords + ' ' + item.id).toLowerCase().includes(word))
-  const builtins = local.filter(matched)
-  const other = catalog.filter(matched)
-  function card(item: Item, select: () => void, builtin = false) {
-    const open = info?.open.includes(item.id)
-    return <button key={item.id} className={'hub9-card hub9-' + item.tone}
-      disabled={!builtin && !!busy} onClick={select} data-tool={item.id} title={item.hint}
-      aria-busy={busy === item.id}>
+  const ordered=prefs.order.map(id=>tools.find(t=>t.id===id)!).filter(matched)
+  const pinned=ordered.filter(t=>prefs.pinned.includes(t.id))
+  const other=ordered.filter(t=>!prefs.pinned.includes(t.id))
+  function card(item:Item,index:number,rows:Item[]){
+    const pinned=prefs.pinned.includes(item.id)
+    function move(step:number){
+      const a=prefs.order.indexOf(item.id),b=prefs.order.indexOf(rows[index+step].id)
+      const order=[...prefs.order]
+      ;[order[a],order[b]]=[order[b],order[a]]
+      save({...prefs,order})
+    }
+    return <div key={item.id} className="tool10-wrap"><button className={'hub9-card hub9-' + item.tone}
+      disabled={!!busy} onClick={()=>openPage(item.id)} data-tool={item.id} title={item.hint} aria-busy={busy===item.id}>
       <span className="hub9-symbol"><Icon name={item.icon}/></span>
       <span className="hub9-title">{item.title}</span>
-      <span className="hub9-hint">{busy === item.id ? '正在打开…' : item.hint}</span>
-      {open && <span className="hub9-dot" title="页面已保留"><span className="hub9-sr">已打开</span></span>}
+      <span className="hub9-hint">{busy===item.id?'正在打开…':item.hint}</span>
+      {info?.open.includes(item.id)&&<span className="hub9-dot" title="页面已保留"><span className="hub9-sr">已打开</span></span>}
     </button>
+    <button className="tool10-pin" aria-pressed={pinned} title={pinned?'取消置顶':'置顶收藏'} aria-label={(pinned?'取消置顶':'置顶')+item.title}
+      onClick={()=>save({...prefs,pinned:pinned?prefs.pinned.filter(id=>id!==item.id):[...prefs.pinned,item.id]})}><Icon name="star"/></button>
+    {customize&&<div className="tool10-order"><button disabled={!index} onClick={()=>move(-1)}>← 前移</button>
+      <button disabled={index===rows.length-1} onClick={()=>move(1)}>后移 →</button></div>}</div>
   }
-  const openPage = (id: string) => void request('open', id)
   const message = busy ? (busy === 'choose' ? '请选择合集目录…' : '正在准备本机工具…') : notice
   return <section className="hub9" aria-label="系统工具">
     <header className="hub9-head">
@@ -165,11 +195,12 @@ export function SystemHub({ onBuiltin, toolId, onHandled }: {
             if (e.nativeEvent.isComposing) return
             if (e.key === 'Escape') query('')
             if (e.key === 'Enter' && !e.repeat && search.trim()) {
-              if (other[0]) openPage(other[0].id)
-              else if (builtins[0]) onBuiltin(builtins[0].id)
+              const first=pinned[0]||other[0]
+              if(first)openPage(first.id)
             }
           }}/>
       </label>
+      <button className="hub9-btn" onClick={()=>edit(!customize)} aria-pressed={customize}>{customize?'完成':'排序'}</button>
       <button onClick={() => configure(v => !v)} className="hub9-btn" aria-expanded={settings}
         title="管理工具目录与连接" aria-label="管理工具"><Icon name="settings"/><span>管理</span></button>
     </header>
@@ -187,21 +218,21 @@ export function SystemHub({ onBuiltin, toolId, onHandled }: {
     {message && <div className="hub9-notice" role="status">{message}
       {!busy && <button onClick={() => configure(true)}>管理连接</button>}
     </div>}
+    {!search&&!customize&&prefs.recent.length>0&&<div className="tool10-recent"><span>最近使用</span>
+      {prefs.recent.map(id=><button key={id} onClick={()=>openPage(id)}>{tools.find(t=>t.id===id)?.title}</button>)}
+      <button onClick={()=>save({...prefs,recent:[]})} title="清空最近使用">清空</button></div>}
+    {pinned.length>0&&<><div className="hub9-sub"><h3>置顶收藏</h3></div><div className="hub9-grid">{pinned.map(card)}</div></>}
     {other.length > 0 && <>
       <div className="hub9-sub">
-        <h3>小工具</h3>
+        <h3>{search?'搜索结果':pinned.length?'更多工具':'全部工具'} · {other.length}</h3>
         {info && info.source !== 'linked' ?
           <button className="hub9-connect" onClick={() => void request('choose')} disabled={!!busy}>
             {info.source === 'found' ? '已找到本机合集' : '选择合集目录'}</button>
           : info && <span className="hub9-connected">本机已连接</span>}
       </div>
-      <div className="hub9-grid">{other.map(item => card(item, () => openPage(item.id)))}</div>
+      <div className="hub9-grid">{other.map(card)}</div>
     </>}
-    {builtins.length > 0 && <>
-      <div className="hub9-sub"><h3>助手内置</h3></div>
-      <div className="hub9-grid">{builtins.map(item => card(item, () => onBuiltin(item.id), true))}</div>
-    </>}
-    {!other.length && !builtins.length && <div className="hub9-empty">没有匹配的工具
+    {!other.length && !pinned.length && <div className="hub9-empty">没有匹配的工具
       <button className="hub9-btn" onClick={() => { query(''); input.current?.focus() }}>清空搜索</button>
     </div>}
     {!!info?.open.length && <div className="hub9-session">

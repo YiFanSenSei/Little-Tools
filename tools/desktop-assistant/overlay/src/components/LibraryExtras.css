@@ -24,13 +24,26 @@
 }
 .library8 {
   align-items: flex-start;
-  justify-content: space-between;
-  margin: 0 0 10px;
+  justify-content: flex-start;
+  margin: 12px 0 10px;
 }
-.library8:has(.organize-box, .tray8-order) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.groups10,.sort10 {display:grid;gap:7px;min-width:0}
+.groups10 strong {max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sort10-grid {display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));max-height:240px;overflow:auto}
+.sort10-grid label {display:flex;gap:7px;align-items:center;padding:6px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+.sort10-grid img {width:52px;height:40px;object-fit:contain}
+.sort10-grid small,.groups10 small {color:var(--text-secondary)}
+.routes10 {display:flex;gap:6px;flex-wrap:wrap}
+.library8 .tray8:has(.organize-box, .tray8-order), .library8 .organize8:has(.organize-box) {
+  flex: 1 0 100%;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-secondary);
 }
+.library8 .tray8 > .routes10 { margin-top: 8px; }
+.library8 .groups10 { margin-top: 8px; }
+.library8 .organize-box { background: var(--bg-card); }
+.library8 .tray8-order { scrollbar-width: thin; }
 .tray8,
 .organize8 {
   min-width: 0;

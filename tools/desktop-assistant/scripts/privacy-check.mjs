@@ -7,8 +7,12 @@ const files=JSON.parse(await readFile(path.join(root,'release-files.json'),'utf8
 const binaries=new Map(JSON.parse(await readFile(path.join(root,'binary-assets.json'),'utf8')).map(x=>[x.path,x]));
 const issues=[];
 for(const name of files){
-  if(path.isAbsolute(name)||name.includes('..')||name.includes('\\')||/(^|\/)(\.runtime|data|node_modules|dist|dist-electron|build-output|screenshots|\.git)(\/|$)|\.(lnk|log|exe|zip)$/i.test(name))throw new Error('Unsafe source path');
-  const full=path.join(root,name);if((await lstat(full)).isSymbolicLink())throw new Error('Unexpected symlink');
+  if(path.isAbsolute(name)||name.includes('..')||name.includes('\\')||/(^|\/)(\.runtime|data|node_modules|dist|dist-electron|build-output|screenshots|captures|translation-v1|ocr-transient|pet-skins|\.git)(\/|$)|(^|\/)(?:capture-groups|focus-clock|assistant-tools|pet-config|pet-bridge|search-text|clipboard-history)\.json$|\.(lnk|log|exe|zip|part|partial|asar)$/i.test(name))throw new Error('Unsafe source path');
+  let full=root;
+  for(const component of name.split('/')){
+    full=path.join(full,component);
+    if((await lstat(full)).isSymbolicLink())throw new Error('Unexpected symlink');
+  }
   const bytes=await readFile(full),binary=binaries.get(name);
   if(binary){if(bytes.length!==binary.bytes||createHash('sha256').update(bytes).digest('hex')!==binary.sha256)issues.push(name+': changed binary asset');continue;}
   if(bytes.includes(0)){issues.push(name+': unreviewed binary');continue;}

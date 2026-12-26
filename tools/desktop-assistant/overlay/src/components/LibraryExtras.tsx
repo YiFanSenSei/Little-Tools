@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Classify, Groups, Routes } from './Workflow'
 import type { BasketState, CaptureRecord, IndexProgress } from '../types'
 
 const api = window.electronAPI
@@ -29,10 +30,14 @@ export function Basket({
   selected = [],
   recent,
   small = false,
+  paused = false,
+  onUseOrder,
 }: {
   selected?: string[]
   recent?: CaptureRecord[]
   small?: boolean
+  paused?: boolean
+  onUseOrder?: (active: boolean) => void
 }) {
   const { ids, message, active, working } = useBasket()
   const [open, show] = useState(false),
@@ -40,6 +45,11 @@ export function Basket({
   const [error, warn] = useState(''),
     [dragging, drag] = useState('')
   const key = ids.join(',')
+  const useOrder = open && ids.length > 0
+  useEffect(() => {
+    onUseOrder?.(useOrder)
+    return () => onUseOrder?.(false)
+  }, [onUseOrder, useOrder])
   useEffect(() => {
     if (!open || !ids.length) return
     let live = true
@@ -93,6 +103,7 @@ export function Basket({
       </div>
       {open && (
         <>
+          {!small && !paused && <Groups ids={ids} warn={warn} load={items => void run('set', items)} />}
           {small && recent?.length ? (
             <div className="tray8-picker">
               {recent.map((record, index) => (
@@ -192,6 +203,7 @@ export function Basket({
                 {active && <button onClick={() => void run('stop')}>结束</button>}
                 <button onClick={() => void run('set', [])}>清空篮子</button>
               </div>
+              {!small && !paused && <Routes ids={ids} warn={warn} />}
               <p>{message || '拖动排序。清空篮子不会删除原图。'}</p>
             </>
           )}
@@ -299,6 +311,7 @@ export function Organize({ all, selected, folder, choose, feedback, revision, pa
       </div>
       {open && (
         <div className="organize-box">
+          <Classify all={all} selected={selected} paused={paused || !!index?.running} feedback={feedback} />
           <div className="tray8-bar">
             <input
               maxLength={32}

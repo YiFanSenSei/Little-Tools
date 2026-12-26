@@ -1,9 +1,17 @@
 const defaults = {
   walk: 'stay',
+  frameRate: 240,
   avoid: false,
   quiet: false,
   advice: true,
   outfit: 'none',
+  clothes:'base',
+  expression:'auto',
+  buddy:'',
+  powerSave:true,
+  wheel:true,
+  searchKey:false,
+  wheelKey:false,
   model: '',
   linked: false,
 }
@@ -25,7 +33,12 @@ export function habits(input) {
   for (const key of ['quiet', 'avoid', 'advice', 'linked']) result[key] = input[key] === true
   if (input.advice === undefined) result.advice = true
   if (['stay', 'roam', 'dock', 'perch'].includes(input.walk)) result.walk = input.walk
+  if ([30, 60, 120, 240].includes(input.frameRate)) result.frameRate = input.frameRate
   if (outfits.includes(input.outfit)) result.outfit = input.outfit
+  if(['auto','base','snow'].includes(input.clothes))result.clothes=input.clothes
+  if(['auto','smile','wink','calm'].includes(input.expression))result.expression=input.expression
+  if(['gpt','gemini','claude'].includes(input.buddy))result.buddy=input.buddy
+  for(const key of ['powerSave','wheel','wheelKey','searchKey'])if(typeof input[key]==='boolean')result[key]=input[key]
   if (
     typeof input.model === 'string' &&
     /^[a-z0-9][\w/.:~-]{0,95}$/i.test(input.model) &&
@@ -42,9 +55,9 @@ export function growth(saved, life, gesture = '', now = new Date()) {
     0,
     Math.min(
       12 - prior,
-      ['hug', 'rub', 'dance', 'play'].includes(gesture)
+      ['hug', 'rub', 'dance', 'play', 'clap', 'found', 'caught'].includes(gesture)
         ? 2
-        : ['feed', 'pat', 'wake'].includes(gesture)
+        : ['feed', 'pat', 'wake', 'heart', 'skip'].includes(gesture)
           ? 1
           : 0
     )

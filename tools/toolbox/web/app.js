@@ -57,7 +57,7 @@ function card(tool) {
     tool.description ||
     (radar
       ? '发现 GitHub 热门项目，评估使用条件、比较候选与追踪更新。'
-      : '桌宠陪伴、连续截图、智能拼接、选图篮与区域录屏。');
+      : '双桌宠、长截图与工作组、文件中转、翻译、格式转换与专注计时。');
   const detail = tool.issue
     ? 'tools/' + tool.id
     : radar
@@ -85,6 +85,7 @@ function card(tool) {
       ${tool.backup ? button('backup', '备份数据', tool.id) : ''}
       ${(radar ? state.radar.canStop : tool.canStop) ? button('stop', '停止服务', tool.id) : ''}
       ${!tool.installed ? button('install', '仅安装', tool.id) : ''}
+      ${tool.repairable ? button('repair', '单独修复', tool.id) : ''}
     </div>`
         : ''
     }
@@ -100,7 +101,27 @@ function filter() {
   for (const control of document.querySelectorAll('[data-run]'))
     control.disabled = busy || !!state.job?.running;
 }
+function showProgress(job) {
+  const panel = $('#progress'), bar = $('#progress progress');
+  const { progress, retry, running, failed } = job || {};
+  panel.hidden = !running && !retry;
+  panel.classList.toggle('failed', !!failed);
+  $('#retry').replaceChildren();
+  if (panel.hidden) return;
+  if (progress) {
+    bar.max = progress.total;
+    bar.value = Math.max(0, progress.step - 1);
+  } else bar.removeAttribute('value');
+  bar.hidden = !progress && !running;
+  const stage = progress ? '步骤 ' + progress.step + ' / ' + progress.total : '';
+  $('#stage').textContent = stage + (failed ? (stage ? ' · ' : '') + '操作中断' : '');
+  if (retry) {
+    const name = retry.id ? label(retry.id) : retry.type === 'window' ? '独立窗口' : '检查更新';
+    $('#retry').innerHTML = button(retry.type, '重试 · ' + esc(name), retry.id || '');
+  }
+}
 function render() {
+  showProgress(state.job);
   $('#toolbox-version').textContent = state.toolboxVersion ? ' ' + state.toolboxVersion : '';
   $('#native').hidden = !state.windows || !!window.localWindow;
   $('#native').textContent = state.native ? '打开独立窗口' : '安装独立窗口';
@@ -182,7 +203,9 @@ async function refresh() {
 async function run(input) {
   if (busy) return;
   busy = true;
+  state.job = null;
   render();
+  showProgress({ running: true });
   notice('正在准备操作…');
   try {
     const result = await post('run', { ...input, browser: $('#browser').checked });
@@ -284,6 +307,7 @@ document.addEventListener('click', async event => {
   if (!el || !state || busy) return;
   const { run: type, id, key } = el.dataset;
   if (type === 'backup' || type === 'preview') return wizard(type, id, key);
+  if (type === 'repair' && !confirm('将重新安装「' + label(id) + '」的锁定依赖，可能需要联网。仅处理该工具，请先将它退出。本机资料将保留。')) return;
   if (type === 'stop' && !confirm('停止所选服务？未保存的页面操作会中断。每周计划不受影响。')) return;
   if (type === 'update' && !confirm('将快进更新到已检查的版本。请先备份数据并退出正在使用的工具。继续吗？'))
     return;

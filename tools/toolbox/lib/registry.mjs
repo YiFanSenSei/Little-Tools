@@ -77,6 +77,7 @@ export async function utilityState(tool) {
     supported: true,
     plugin: true,
     installed,
+    repairable: !!tool.requires?.length,
     status: info.status,
     stats: info.stats,
     canStop: info.managed,
@@ -103,17 +104,25 @@ export async function runUtility(tool, type, notify, { allowInstall = true } = {
     }
     throw Error('已请求退出，端口状态尚未确认，请稍后刷新。');
   }
-  if (!['install', 'start'].includes(type)) throw Error('不支持该操作。');
+  if (!['install', 'start', 'repair'].includes(type)) throw Error('不支持该操作。');
   if (current.status === 'busy') throw Error('本机端口被其他服务占用，请调整该工具 .env 内的 PORT。');
   if (current.status === 'running' && current.version !== tool.version)
     throw Error('旧版仍在运行，请先退出再启动。');
-  if (current.status === 'ready' && !(await isReady(tool))) {
+  const repair = type === 'repair';
+  if (repair && (!tool.requires?.length || !allowInstall)) throw Error('此工具没有可修复的独立依赖。');
+  if (repair && (current.status !== 'ready' || !await listenerClosed(tool.port)))
+    throw Error('请先停止该工具再修复，其他工具可继续使用。');
+  if (allowInstall) notify('正在检查 ' + tool.name + ' 的运行环境。', 1, 4);
+  if (current.status === 'ready' && (repair || !(await isReady(tool).catch(() => false)))) {
     if (!allowInstall) throw Error('依赖尚未准备好，请重新打开工具。');
-    notify('正在按锁定版本安装 ' + tool.name + ' 的本地依赖。');
+    notify('正在按锁定版本安装 ' + tool.name + ' 的本地依赖。', 2, 4);
     await install(tool.dir);
+    notify('正在核对 ' + tool.name + ' 的安装结果。', 3, 4);
     if (!(await isReady(tool))) throw Error('未找到需要的依赖，请检查安装结果。');
   }
+  if (repair) return { message: tool.name + ' 已修复，本机资料保持不变。' };
   if (type === 'install') return { message: tool.name + ' 已就绪。' };
+  notify('正在启动 ' + tool.name + '。', 4, 4);
   if (current.status !== 'running') {
     await detach(process.execPath, [path.join(tool.dir, 'server.mjs'), '--toolbox'], tool.dir);
     for (let i = 0; i < 50; i++) {

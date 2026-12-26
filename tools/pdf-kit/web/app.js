@@ -1,7 +1,7 @@
 import { archive, convert } from '/media.js';
 import { pageOrder } from '/ranges.js';
 
-export async function mount({ $, app, on, drop, bytes, note, esc, save }) {
+export async function mount({ $, app, on, drop, inbox, bytes, note, esc, save }) {
   app.innerHTML = `<div class="panel">
     <div class="row"><label>操作<select id="mode">
       <option value="combine">合并 / 提取 / 重排</option><option value="split">逐页拆分为 ZIP</option>
@@ -63,6 +63,15 @@ export async function mount({ $, app, on, drop, bytes, note, esc, save }) {
     }
     invalidate();
   }
+  inbox?.(async items => {
+    if (busy) throw Error('正在操作，请完成后再发送。');
+    const next = items.every(f => f.type === 'application/pdf') ? 'combine' : 'images';
+    if ((ready || files.length && (mode.value === 'images') !== (next === 'images')) &&
+        !confirm('切换内容会清空上次的结果或不同类型的列表，确定已保存？')) return;
+    if (!files.length || (mode.value === 'images') !== (next === 'images')) mode.value = next;
+    detail();
+    await add(items);
+  }, () => !busy && !files.length && !ready);
   mode.onchange = detail;
   $('#quality').onchange = invalidate;
   $('#turn').onchange = invalidate;

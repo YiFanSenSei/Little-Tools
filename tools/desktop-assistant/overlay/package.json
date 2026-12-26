@@ -1,6 +1,6 @@
 {
   "name": "little-tools-desktop-capture",
-  "version": "0.9.0",
+  "version": "1.1.1",
   "private": true,
   "description": "桌面助手 - Desktop Assistant",
   "main": "dist-electron/main.js",
@@ -9,8 +9,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "start": "electron .",
-    "check:interaction": "electron scripts/check-pet-interaction.cjs && electron scripts/check-capture-library.cjs && electron scripts/check-recording.cjs && electron scripts/check-system-tools.cjs",
-    "test": "node --test test/capture-store.test.mjs test/capture-collector.test.mjs test/pet-geometry.test.mjs test/pet-skin.test.mjs test/clipboard-revision.test.mjs test/pet-life.test.mjs test/pet-presets.test.mjs test/pet-routine.test.mjs test/workspace.test.mjs test/tool-policy.test.mjs test/portrait-motion.test.mjs",
+    "check:interaction": "electron scripts/check-pet-interaction.cjs && electron scripts/check-capture-library.cjs && electron scripts/check-recording.cjs && electron scripts/check-system-tools.cjs && electron scripts/check-media.cjs",
+    "test": "node --test test/capture-store.test.mjs test/capture-collector.test.mjs test/pet-geometry.test.mjs test/pet-skin.test.mjs test/clipboard-revision.test.mjs test/pet-life.test.mjs test/pet-presets.test.mjs test/pet-routine.test.mjs test/workspace.test.mjs test/tool-policy.test.mjs test/portrait-motion.test.mjs test/pet-motion.test.mjs test/workbench.test.mjs",
     "pack": "npm run build && electron-builder --win --dir",
     "dist": "npm run build && electron-builder --win",
     "check:storage": "node scripts/check-storage.mjs",
@@ -20,7 +20,7 @@
     "appId": "com.littletools.desktopcapture.local",
     "productName": "桌面助手",
     "directories": {
-      "output": "build-output/pet-0.9.0"
+      "output": "build-output/pet-1.1.1"
     },
     "files": [
       "dist/**/*",
@@ -46,6 +46,8 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@browsermt/bergamot-translator": "0.4.9",
+    "@ffmpeg/core": "0.12.10",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

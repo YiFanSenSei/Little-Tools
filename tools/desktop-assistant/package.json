@@ -1,6 +1,6 @@
 {
   "name": "little-tools-desktop-assistant-recipe",
-  "version": "0.9.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -8,6 +8,7 @@
   "engines": {"node": ">=22.21.0"},
   "scripts": {
     "setup": "node scripts/run.mjs setup",
+    "repair": "node scripts/run.mjs repair",
     "start": "node scripts/run.mjs start",
     "dev": "node scripts/run.mjs dev",
     "build": "node scripts/run.mjs build",

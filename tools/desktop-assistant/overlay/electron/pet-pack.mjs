@@ -3,7 +3,7 @@ import { lstat, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { inspectSkin, readSkin, saveSkin } from './pet-skin.mjs'
 
-const allowed = new Set(['idle','blink','look','drag','pat','wave','feed','play','sleep','wake','stretch','happy'])
+const allowed = new Set(['idle','blink','look','drag','pat','wave','feed','play','sleep','wake','stretch','happy','walk','highfive','clap','heart','peek','found','toss','caught','skip'])
 const digest = value => createHash('sha256').update(value).digest('hex')
 const invalid = () => new Error('角色包无效。请选择含有 idle 图片的本地 pet.json，图片须在同一目录。')
 

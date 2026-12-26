@@ -216,3 +216,55 @@ test('assistant refuses to install dependencies silently on an unprepared local 
   assert.deepEqual(messages, []);
   assert.deepEqual(await readdir(dir), ['package.json']);
 });
+
+import { EventEmitter } from 'node:events';
+import { prepareDesktop } from '../lib/prepare.mjs';
+import { manager } from '../lib/tools.mjs';
+
+test('desktop installation uses actual phases, skips cache hits and never exposes child output', async () => {
+  async function exercise(repair, events, exit, where) {
+    const shown = [];
+    const pending = prepareDesktop('fixture', {}, repair, (...args) => shown.push(args), (_, args, options) => {
+      assert.deepEqual(args, [repair ? 'repair' : 'ready']);
+      assert.deepEqual(options.stdio, ['ignore','ignore','ignore','ipc']);
+      const child = new EventEmitter();
+      queueMicrotask(() => {
+        for (const event of events) child.emit('message', event);
+        child.emit('close', exit);
+      });
+      return child;
+    });
+    if (where) await assert.rejects(pending, err => where.test(err.message) && !err.message.includes('private-text'));
+    else await pending;
+    assert.doesNotMatch(JSON.stringify(shown), /private-text/);
+    return shown.map(([, step, total]) => [step, total]);
+  }
+  assert.deepEqual(await exercise(false, [
+    {step:'packages'}, {step:'source'}, {step:'private-text'}, {step:'build'}, {step:'verify'}
+  ], 0), [[1,9],[5,9],[8,9],[9,9]]);
+  await exercise(true, [{step:'upstream'}, {fault:'private-text'}], 1, /GitHub/);
+  await exercise(true, [{step:'npm'}, {fault:'ENOSPC'}], 1, /磁盘空间/);
+  await exercise(true, [{step:'runtime'}], 1, /Electron/);
+  await exercise(false, [{step:'build'}], 0, /编译/);
+});
+
+test('repair refuses a live service, exposes only a repeatable action and leaves data intact', async t => {
+  const dir = await workspace(t);
+  const listener = localListener(socket => socket.end());
+  await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
+  t.after(() => listener.close());
+  const port = listener.address().port;
+  await writeFile(path.join(dir,'kept.txt'), 'fixture');
+  const item = { id:'fixture', dir, port, url:'http://127.0.0.1:' + port + '/', requires:['fixture'] };
+  const service = manager({ extra:{fixture:item}, standalone:true, versions:{fixture:'1', other:'1', 'desktop-assistant':'1'} });
+  for(const id of ['other','desktop-assistant','missing',['fixture']])
+    assert.throws(() => service.run({ type:'repair', id }));
+  const input = { type:'repair', id:'fixture' };
+  service.run({ ...input, password:'private-text', command:'private-text' });
+  assert.throws(() => service.run(input), /等待/);
+  for (let i=0; i<80 && service.job()?.running; i++) await new Promise(resolve=>setTimeout(resolve, 50));
+  assert.equal(service.job().failed, true);
+  assert.deepEqual(service.job().retry, input);
+  assert.doesNotMatch(JSON.stringify(service.job()), /private-text/);
+  assert.deepEqual(await readdir(dir), ['kept.txt']);
+});

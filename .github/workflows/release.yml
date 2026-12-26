@@ -1,0 +1,78 @@
+name: Verified source and companion packs
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check tag against collection version
+        if: github.event_name == 'push'
+        run: node -e "if(process.env.GITHUB_REF !== 'refs/tags/v'+require('./package.json').version) process.exit(1)"
+      - run: npm run privacy:check
+      - run: npm test
+      - name: Assemble and test the Windows overlay
+        working-directory: tools/desktop-assistant
+        run: |
+          npm run setup
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+      - run: npm ci --ignore-scripts --prefix scripts/role-packs
+      - name: Audit source, re-import each character and verify checksums
+        id: bundle
+        run: npm run release:bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-downloads
+          path: ${{ steps.bundle.outputs.directory }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-downloads
+          path: downloads
+      - name: Check the exact download list and hashes
+        working-directory: downloads
+        run: |
+          set -euo pipefail
+          test "$(find . -mindepth 1 | wc -l)" -eq 5
+          test "$(wc -l < SHA256SUMS.txt)" -eq 4
+          grep -Eq '^[0-9a-f]{64}  Little-Tools-source-[0-9a-f]{12}\.zip$' SHA256SUMS.txt
+          for id in gpt claude gemini; do
+            grep -Eq "^[0-9a-f]{64}  desktop-pet-$id\.zip$" SHA256SUMS.txt
+          done
+          sha256sum -c --strict SHA256SUMS.txt
+      - name: Publish a new tag release without overwriting earlier releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: downloads
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Little Tools $GITHUB_REF_NAME" \
+            --notes "Windows 用户请完整解压 Little-Tools-source 压缩包，再运行「安装工具箱.cmd」。三个角色包按需下载，解压后导入 base/pet.json 或 snow/pet.json。 / Extract the complete Little-Tools-source archive and run 安装工具箱.cmd. The three character packs are optional." \
+            Little-Tools-source-*.zip desktop-pet-gpt.zip desktop-pet-claude.zip desktop-pet-gemini.zip SHA256SUMS.txt

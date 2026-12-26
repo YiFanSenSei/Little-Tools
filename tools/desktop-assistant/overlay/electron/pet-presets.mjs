@@ -6,9 +6,9 @@ export const PET_PRESETS = [
     kind: 'video',
     folder: 'shenshen',
   },
-  { id: 'gpt', name: 'GPT 娘 · 白龙', description: '白龙展翼 · 48 帧', kind: 'portrait', folder: 'gpt' },
-  { id: 'claude', name: 'Claude 娘 · 秋菊', description: '翻阅纹章书 · 48 帧', kind: 'portrait', folder: 'claude' },
-  { id: 'gemini', name: 'Gemini 娘 · 星猫', description: '四角星与猫耳 · 48 帧', kind: 'portrait', folder: 'gemini' },
+  { id: 'gpt', name: 'GPT 娘 · 白龙', description: '白龙展翼 · 120 幅原画', kind: 'portrait', folder: 'gpt' },
+  { id: 'claude', name: 'Claude 娘 · 秋菊', description: '翻阅纹章书 · 120 幅原画', kind: 'portrait', folder: 'claude' },
+  { id: 'gemini', name: 'Gemini 娘 · 星猫', description: '四角星与猫耳 · 120 幅原画', kind: 'portrait', folder: 'gemini' },
   { id: 'fox', name: '小狐狸', description: '像素动画 · 摸摸与玩球', kind: 'gif', folder: 'fox' },
   { id: 'duck', name: '小黄鸭', description: '像素动画 · 摆头与玩球', kind: 'gif', folder: 'rubber-duck' },
   { id: 'crab', name: '小螃蟹', description: '像素动画 · 挥钳与玩球', kind: 'gif', folder: 'crab' },
@@ -23,6 +23,11 @@ export function animationFor(
   { sleeping = false, held = false, motion = true, action = 'idle', serial = 0, phase = 'idle' } = {}
 ) {
   if (!motion) return 'idle'
+  if (action === 'highfive' || action === 'greet') action = 'wave'
+  if (action === 'clap' || action === 'found' || action === 'caught') action = id === 'shenshen' ? 'land' : 'play'
+  if (action === 'heart') action = 'pat'
+  if (action === 'peek') action = 'doze'
+  if (action === 'toss' || action === 'skip') action = 'play'
   if (action === 'rub' || action === 'hug') action = 'pat'
   if (action === 'dance' || action === 'spin' || action === 'twirl') action = 'play'
   if (action === 'float') action = 'stretch'

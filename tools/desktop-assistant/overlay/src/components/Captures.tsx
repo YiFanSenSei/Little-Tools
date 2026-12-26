@@ -4,6 +4,7 @@ import { CapturePreferences, pauseLabel } from './CapturePreferences'
 import { ImageStudio } from './ImageStudio'
 import './Captures.css'
 import { Basket, Organize } from './LibraryExtras'
+import { Routes } from './Workflow'
 import './LibraryExtras.css'
 
 const pageSize = 24
@@ -64,6 +65,8 @@ export function Captures({ target }: { target?: MainTarget }) {
   const [busy, setBusy] = useState(false)
   const [topmost, setTopmost] = useState(false)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
+  const [more, setMore] = useState(false)
+  const [usingBasket, setUsingBasket] = useState(false)
   const [preferences, setPreferences] = useState(false)
   const [studio, setStudio] = useState<CaptureRecord[] | null>(null)
   const [ocr, setOcr] = useState<{ id: string; text: string; language: string } | null>(null)
@@ -375,27 +378,34 @@ export function Captures({ target }: { target?: MainTarget }) {
     <section className="capture-page">
       <div className="capture-heading">
         <div>
-          <span className="capture-kicker">连续截图，集中取用</span>
           <h1>截图收纳</h1>
           <p>
-            使用 <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> 截图，开启收集后会保存新复制的图片。
+            <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> 连续截图，收集时也会保存复制的图片。
           </p>
         </div>
-        {typeof window.electronAPI.recordOpen === 'function' && (
+        <div className="capture-head-actions">
           <button
-            disabled={busy || !!paused}
-            onClick={() => void action(() => window.electronAPI.recordOpen())}
+            disabled={!!paused || busy}
+            onClick={() => void window.electronAPI.workOpen('long-shot').catch(e => setError(errorText(e)))}
           >
-            选区录屏
+            滚动长截图
           </button>
-        )}
-        <button
-          className="capture-primary"
-          disabled={busy}
-          onClick={() => void action(() => window.electronAPI.capturesSnipping())}
-        >
-          ＋ 截一张
-        </button>
+          {typeof window.electronAPI.recordOpen === 'function' && (
+            <button
+              disabled={busy || !!paused}
+              onClick={() => void action(() => window.electronAPI.recordOpen())}
+            >
+              选区录屏
+            </button>
+          )}
+          <button
+            className="capture-primary"
+            disabled={busy}
+            onClick={() => void action(() => window.electronAPI.capturesSnipping())}
+          >
+            ＋ 截一张
+          </button>
+        </div>
       </div>
       <div className="capture-monitor">
         <div>
@@ -403,7 +413,9 @@ export function Captures({ target }: { target?: MainTarget }) {
             className={!paused && state?.settings.enabled ? 'capture-indicator' : 'capture-indicator paused'}
           />
           <strong>{paused || (state?.settings.enabled ? '正在收集新图片' : '图片收集已暂停')}</strong>
-          <span>只在本机保存</span>
+          <span data-history={!!state?.settings.textEnabled && !paused}>
+            {!paused && state?.settings.textEnabled ? '文字历史已开启 · 仅本机' : '仅本机保存'}
+          </span>
         </div>
         {paused ? (
           <button disabled={busy} onClick={() => void privacy(0)}>
@@ -440,7 +452,39 @@ export function Captures({ target }: { target?: MainTarget }) {
           </div>
         )}
       </div>
-      <div className="capture-options">
+      <div className="library8">
+        {tab !== 'trash' && (
+          <>
+            <Basket selected={selectedIds} paused={!!paused} onUseOrder={setUsingBasket} />
+            <Organize
+              all={all}
+              selected={selectedIds}
+              folder={folder}
+              choose={name => {
+                setFolder(name)
+                selectNewView('')
+              }}
+              feedback={setNotice}
+              revision={() => bump(v => v + 1)}
+              paused={!!paused}
+            />
+          </>
+        )}
+        <div className="capture-controls">
+          <button disabled={!state || busy} onClick={() => setPreferences(true)}>
+            图库设置
+          </button>
+          <button
+            type="button"
+            aria-expanded={more}
+            aria-controls="gallery-options"
+            onClick={() => setMore(v => !v)}
+          >
+            更多操作 {more ? '▴' : '▾'}
+          </button>
+        </div>
+      </div>
+      <div className="capture-options" id="gallery-options" hidden={!more}>
         <button
           disabled={busy}
           onClick={() =>
@@ -461,9 +505,6 @@ export function Captures({ target }: { target?: MainTarget }) {
           }
         >
           打开数据目录
-        </button>
-        <button disabled={!state || busy} onClick={() => setPreferences(true)}>
-          图库设置
         </button>
         <button disabled={!counts.all || busy} onClick={() => void findDuplicates()}>
           查找重复
@@ -494,42 +535,25 @@ export function Captures({ target }: { target?: MainTarget }) {
           />{' '}
           {paused ? '文字历史已暂停' : '同时记录文字历史'}
         </label>
+        {window.electronAPI.pinControl && (
+          <div className="tray8-bar">
+            <button
+              onClick={() =>
+                void action(async () => setNotice(await window.electronAPI.pinControl('toggle')))
+              }
+            >
+              显隐全部贴图
+            </button>
+            <button
+              onClick={() =>
+                void action(async () => setNotice(await window.electronAPI.pinControl('unlock')))
+              }
+            >
+              解除穿透
+            </button>
+          </div>
+        )}
       </div>
-      {tab !== 'trash' && (
-        <div className="library8">
-          <Basket selected={selectedIds} />
-          <Organize
-            all={all}
-            selected={selectedIds}
-            folder={folder}
-            choose={name => {
-              setFolder(name)
-              selectNewView('')
-            }}
-            feedback={setNotice}
-            revision={() => bump(v => v + 1)}
-            paused={!!paused}
-          />
-          {window.electronAPI.pinControl && (
-            <div className="tray8-bar">
-              <button
-                onClick={() =>
-                  void action(async () => setNotice(await window.electronAPI.pinControl('toggle')))
-                }
-              >
-                显隐全部贴图
-              </button>
-              <button
-                onClick={() =>
-                  void action(async () => setNotice(await window.electronAPI.pinControl('unlock')))
-                }
-              >
-                解除穿透
-              </button>
-            </div>
-          )}
-        </div>
-      )}
       <div className="capture-notice" role="status" aria-live="polite">
         {state?.warning && <div className="capture-error">{state.warning}</div>}
         {error ? (
@@ -573,7 +597,8 @@ export function Captures({ target }: { target?: MainTarget }) {
         <input
           type="search"
           aria-label="搜索截图"
-          placeholder="搜名称、标签、时间、图中文字"
+          placeholder="搜名称、标签或图中文字"
+          title="可搜索名称、标签、时间与已索引的图中文字"
           value={query}
           onChange={event => selectNewView(event.target.value)}
         />
@@ -598,7 +623,7 @@ export function Captures({ target }: { target?: MainTarget }) {
           <button onClick={() => setSelected(new Set(visible.map(r => r.id)))}>选择整组</button>
         </div>
       )}
-      <div className="capture-selection">
+      <div className={'capture-selection' + (selectedIds.length ? ' has-items' : '')}>
         <label>
           <input
             type="checkbox"
@@ -609,7 +634,9 @@ export function Captures({ target }: { target?: MainTarget }) {
           />{' '}
           选择本页
         </label>
-        <span>已选 {selectedIds.length} 张</span>
+        <span>
+          已选 {selectedIds.length} 张{selectedIds.length > 48 ? ' · 每次最多传 48 张' : ''}
+        </span>
         {!!selectedIds.length && (
           <button disabled={busy} onClick={() => setSelected(new Set())}>
             取消选择
@@ -634,7 +661,8 @@ export function Captures({ target }: { target?: MainTarget }) {
         ) : (
           <>
             <button
-              disabled={selectedIds.length < 2 || busy}
+              disabled={selectedIds.length < 2 || selectedIds.length > 24 || busy}
+              title="选择 2 至 24 张截图拼接"
               onClick={() => setStudio(visible.filter(item => selected.has(item.id)).reverse())}
             >
               拼接图片
@@ -652,6 +680,9 @@ export function Captures({ target }: { target?: MainTarget }) {
               移入回收站
             </button>
           </>
+        )}
+        {tab !== 'trash' && !paused && !usingBasket && selectedIds.length > 0 && (
+          <Routes ids={selectedIds.slice().reverse()} warn={setError} />
         )}
       </div>
       <div className="capture-grid">

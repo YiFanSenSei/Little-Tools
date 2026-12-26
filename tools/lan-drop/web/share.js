@@ -1,4 +1,4 @@
-export function exchange({ request, root, note, ended }) {
+export function exchange({ request, root, note, ended, sent }) {
   root.innerHTML = `<div class="panel"><div class="between"><h2>发送到另一台设备</h2><span id="remaining"></span></div>
     <input type="file" id="transfer-files" multiple>
     <textarea id="message" maxlength="16000" placeholder="或粘贴一段文字"></textarea>
@@ -88,6 +88,7 @@ export function exchange({ request, root, note, ended }) {
         await request('send?name=' + encodeURIComponent(file.name), file);
       }
       $('#transfer-files').value = '';
+      sent?.();
       if (text.trim()) {
         await request('text', JSON.stringify({ text }));
         $('#message').value = '';

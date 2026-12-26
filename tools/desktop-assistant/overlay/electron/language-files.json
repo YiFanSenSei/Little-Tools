@@ -1,0 +1,55 @@
+{
+  "en-zh": [
+    {
+      "fileType": "model",
+      "location": "main-workspace/translations-models/a7ff7d5e-e67e-406c-a34b-a7edea35b10e.bin",
+      "hash": "4e5accc141373565ddc8fa1565bceaa8d0c3482a82cab8131c719ebcc6c2157c",
+      "size": 43849787,
+      "filename": "model.enzh.intgemm.alphas.bin"
+    },
+    {
+      "fileType": "srcvocab",
+      "location": "main-workspace/translations-models/ea98c52c-58dc-45d5-af23-38f2b029d020.spm",
+      "hash": "bd9b65504acc6d9726dd281f7defc2adb7c2c22d0688fe2f84697de25197c8c5",
+      "size": 806952,
+      "filename": "srcvocab.enzh.spm"
+    },
+    {
+      "fileType": "trgvocab",
+      "location": "main-workspace/translations-models/bddbda68-d4d2-4317-a0a1-119caa47525e.spm",
+      "hash": "aded6993c36e440284d11cec3f6b8aef9c0e43188a772d80be342a713adf223d",
+      "size": 772004,
+      "filename": "trgvocab.enzh.spm"
+    },
+    {
+      "fileType": "lex",
+      "location": "main-workspace/translations-models/da8fccc0-31df-4665-9703-96d36606e019.bin",
+      "hash": "4a5e5827788060f1d718a8132b69440929387514a045796e9b77f935db68c055",
+      "size": 6506248,
+      "filename": "lex.50.50.enzh.s2t.bin"
+    }
+  ],
+  "zh-en": [
+    {
+      "fileType": "lex",
+      "location": "main-workspace/translations-models/645c720c-6920-470d-9bb7-3f9a6b0a9cae.bin",
+      "hash": "cdcad3592dc2bc4676c34c4d37203f7649ee989195cf083cbb60f1ea011f976b",
+      "size": 9220016,
+      "filename": "lex.50.50.zhen.s2t.bin"
+    },
+    {
+      "fileType": "vocab",
+      "location": "main-workspace/translations-models/88a4925d-ff4a-4c76-8813-95e2ac600b14.spm",
+      "hash": "dff594318ab7d8b7b60b844ab98ebe6b932ae8045fab15235404c787715965b3",
+      "size": 1359697,
+      "filename": "vocab.zhen.spm"
+    },
+    {
+      "fileType": "model",
+      "location": "main-workspace/translations-models/052699bf-6f88-4c74-bb14-e49a943b4f59.bin",
+      "hash": "3535442962ec8f4a553cc19b206befcac689ee9cddaea44fa91e21527fc30ac2",
+      "size": 59504955,
+      "filename": "model.zhen.intgemm.alphas.bin"
+    }
+  ]
+}

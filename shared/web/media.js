@@ -2,25 +2,29 @@ const valid = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/bmp', 'im
 export async function decode(file) {
   if (!valid.has(file.type) || file.size > 64 * 1024 ** 2)
     throw Error('请使用 64 MB 内的 PNG、JPEG、WebP、GIF、AVIF 或 BMP 图片。');
-  const url = URL.createObjectURL(file),
-    image = new Image();
+  // A hidden Chromium view can defer HTMLImageElement.decode until the next paint.
+  // Decode directly from the blob so a batch keeps moving after switching tools.
+  let image, release;
   try {
-    image.src = url;
-    await image.decode();
-    const { naturalWidth: width, naturalHeight: height } = image;
-    if (!width || !height || width * height > 60e6 || Math.max(width, height) > 20000)
-      throw Error('图片超过解码尺寸限制。');
-    return {
-      image,
-      width,
-      height,
-      release: () => {
+    if (typeof createImageBitmap === 'function') {
+      image = await createImageBitmap(file);
+      release = () => image.close();
+    } else {
+      image = new Image();
+      const url = URL.createObjectURL(file);
+      release = () => {
         image.src = '';
         URL.revokeObjectURL(url);
-      },
-    };
+      };
+      image.src = url;
+      await image.decode();
+    }
+    const width = image.naturalWidth ?? image.width, height = image.naturalHeight ?? image.height;
+    if (!width || !height || width * height > 60e6 || Math.max(width, height) > 20000)
+      throw Error('图片超过解码尺寸限制。');
+    return { image, width, height, release };
   } catch (e) {
-    URL.revokeObjectURL(url);
+    release?.();
     throw Error(e.message || '图片解码失败。');
   }
 }
@@ -36,11 +40,16 @@ export async function convert(file, { limit = 0, percent = 100, type = 'image/we
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) throw Error('格式无效。');
   const src = await decode(file);
   const { width, height } = scale(src.width, src.height, limit, percent);
-  const canvas = document.createElement('canvas');
+  let canvas;
   try {
     if (width * height > 4e7 || Math.max(width, height) > 16384) throw Error('输出分辨率过大，请降低尺寸。');
-    canvas.width = width;
-    canvas.height = height;
+    if (typeof OffscreenCanvas !== 'undefined' && OffscreenCanvas.prototype.convertToBlob) {
+      canvas = new OffscreenCanvas(width, height);
+    } else {
+      canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+    }
     const context = canvas.getContext('2d', { alpha: type !== 'image/jpeg' });
     if (type === 'image/jpeg') {
       context.fillStyle = 'white';
@@ -49,13 +58,17 @@ export async function convert(file, { limit = 0, percent = 100, type = 'image/we
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
     context.drawImage(src.image, 0, 0, width, height);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, type, Number(quality)));
+    const blob = canvas.convertToBlob
+      ? await canvas.convertToBlob({ type, quality: Number(quality) })
+      : await new Promise(resolve => canvas.toBlob(resolve, type, Number(quality)));
     if (!blob || blob.type !== type) throw Error('当前浏览器不支持该编码格式。');
     return { blob, width, height, originalWidth: src.width, originalHeight: src.height };
   } finally {
     src.release();
-    canvas.width = 0;
-    canvas.height = 0;
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 }
 const table = Array.from({ length: 256 }, (_, i) => {

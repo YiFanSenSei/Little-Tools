@@ -1,5 +1,9 @@
 import { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell } from 'electron'
 import { approved, externalLink, viewBounds, catalog, type LocalInfo } from './tool-policy.mjs'
+import { join } from 'node:path'
+import { takeTicket, bytesFor } from './delivery'
+import { workPet } from './pet'
+import { isCapturePaused } from './captures'
 import { connect, disconnect, prepareTool, sourceState, verifyTool } from './tool-service'
 
 type Entry = { id: string; view: WebContentsView; url: string; info: LocalInfo; source: string; theme: Theme }
@@ -90,15 +94,51 @@ export function registerToolHost(main: () => BrowserWindow | null) {
     bind(win)
     return win
   }
+  const inbox = new Set(['image-studio','pdf-kit','lan-drop'])
+  async function deliver(id:string,key:string,win:BrowserWindow) {
+    const entry=views.get(id)
+    if(!entry || !inbox.has(id)) throw Error('该工具无法接收文件。')
+    const web=entry.view.webContents
+    const ready=()=>!win.isDestroyed() && main()===win && views.get(id)===entry &&
+      !web.isDestroyed() && web.getURL().startsWith(entry.url+'?assistant=') && !isCapturePaused()
+    await verifyTool(entry)
+    // loadURL can complete before asynchronous page setup or PDF initialization.
+    for(let i=0;i<120;i++){
+      if(!ready())throw Error('页面已更换或隐私已暂停。')
+      const mounted=await web.executeJavaScriptInIsolatedWorld(1001,[{
+        code:'document.documentElement.getAttribute("data-file-inbox")'
+      }])
+      if(mounted===id) {
+        const items=takeTicket(id,key)
+        const data=[]
+        for(const item of items) {
+          if(!ready())throw Error('交接已中止。')
+          data.push(await bytesFor(item))
+        }
+        if(!ready())throw Error('交接已中止。')
+        web.send('tool-delivery',new URL(entry.url).origin,data)
+        return
+      }
+      await new Promise(resolve=>setTimeout(resolve,75))
+    }
+    throw Error('工具没有准备好接收文件。请更新 Little-Tools 合集，或关闭该页面后重试。')
+  }
   function create(id: string, win: BrowserWindow, target: Omit<Entry, 'id' | 'view' | 'theme'>, theme: Theme) {
     const view = new WebContentsView({ webPreferences: {
       nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true,
+      ...(inbox.has(id)?{preload:join(__dirname,'preload.js'), additionalArguments:['--tool-inbox']}:{}),
       partition: 'assistant-local-' + id + '-' + target.info.installation,
       webviewTag: false, navigateOnDragDrop: false, spellcheck: false,
     } })
     const entry = { ...target, id, view, theme }
     const web = view.webContents
     const isolated = web.session
+    const downloaded=(_event:Electron.Event,item:Electron.DownloadItem,source:Electron.WebContents)=>{
+      if(source!==web||!['pdf-kit','image-studio'].includes(id))return
+      item.once('done',(_e,state)=>{if(state==='completed')workPet('done')})
+    }
+    isolated.on('will-download',downloaded)
+    web.once('destroyed',()=>isolated.removeListener('will-download',downloaded))
     isolated.setPermissionCheckHandler(() => false)
     isolated.setPermissionRequestHandler((_contents, _name, answer) => answer(false))
     isolated.setDisplayMediaRequestHandler((_request, answer) => answer(null))
@@ -189,7 +229,7 @@ export function registerToolHost(main: () => BrowserWindow | null) {
     slot = next && approved(next.id) ? next : null
     place()
   })
-  ipcMain.handle('system-tools', async (event, action: string, id: string, dark: boolean) => {
+  ipcMain.handle('system-tools', async (event, action: string, id: string, dark: boolean, key?:string) => {
     const win = authorized(event)
     if (!win) throw Error('请从桌面助手的系统工具操作。')
     if (action === 'status') return status()
@@ -225,6 +265,10 @@ export function registerToolHost(main: () => BrowserWindow | null) {
         .finally(() => pending.delete(taskKey)))
     }
     const result = await pending.get(taskKey)
+    if (key && action==='open') {
+      if(result==='embedded') await deliver(id,key,win)
+      else if(result!=='cancelled') throw Error('请在助手内打开工具后再传入文件。')
+    }
     return { ...(await status()), result }
   })
   app.on('before-quit', () => { quitting = true; clear() })

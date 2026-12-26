@@ -40,7 +40,13 @@
         >
       </section>
       <div id="tools" aria-live="polite"></div>
-      <div id="notice" role="status">正在读取本机环境…</div>
+      <section class="job-strip">
+        <div id="notice" role="status">正在读取本机环境…</div>
+        <div id="progress" hidden>
+          <progress aria-label="当前任务进度" max="1" value="0"></progress>
+          <span id="stage"></span><div id="retry"></div>
+        </div>
+      </section>
       <div class="bottom">
         <section>
           <h2>运行环境</h2>

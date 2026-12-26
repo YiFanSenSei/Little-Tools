@@ -50,5 +50,11 @@ assistant-tools.json.tmp
 clipboard-history.json
 pet-config.json
 hotkey-config.json
+capture-groups.json
+focus-clock.json
+translation-v1/
+ocr-transient/
+*.part
+*.partial
 *.asar
 *.exe

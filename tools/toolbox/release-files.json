@@ -2,6 +2,7 @@
   ".env.example",
   "README.md",
   "lib/backup.mjs",
+  "lib/prepare.mjs",
   "lib/registry.mjs",
   "lib/tools.mjs",
   "lib/update.mjs",

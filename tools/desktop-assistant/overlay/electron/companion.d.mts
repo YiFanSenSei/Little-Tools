@@ -1,9 +1,17 @@
 export type Habits = {
+  frameRate: 30 | 60 | 120 | 240
   walk: 'roam' | 'dock' | 'perch' | 'stay'
   avoid: boolean
   quiet: boolean
   advice: boolean
   outfit: string
+  expression:string
+  clothes:string
+  buddy:string
+  powerSave:boolean
+  wheel:boolean
+  wheelKey:boolean
+  searchKey:boolean
   model: string
   linked: boolean
 }

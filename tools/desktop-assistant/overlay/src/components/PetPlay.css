@@ -1,0 +1,233 @@
+.pet-panel .pet-games {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.22fr 1fr 1fr;
+  gap: 4px;
+}
+.pet-panel .pet-games button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #315880;
+  background: #fffc;
+  border: 1px solid #d3e5f4;
+  gap: 3px;
+  padding: 5px 1px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.pet-games button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #3881bc;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.85;
+}
+.pet-games button[data-game='heart'] svg {
+  stroke: #d6507c;
+  fill: #ffe1eb;
+}
+.pet-games button[data-game='peek'] svg {
+  stroke: #7256b3;
+}
+.pet-games button[data-game='toss'] svg {
+  stroke: #c17830;
+  fill: #fff3d4;
+}
+.pet-games button[data-game='skip'] svg {
+  stroke: #218677;
+}
+.pet-panel .pet-games button:hover {
+  background: #e0f1ff;
+  border-color: #94c7f4;
+}
+.pet-panel .pet-games button:active {
+  transform: translateY(1px);
+}
+.pet-stage.is-playing .pet-quick {
+  display: none;
+}
+.pet-play-layer {
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+  z-index: 4;
+}
+.pet-cue,
+.pet-ball {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+  border: none;
+  padding: 0;
+  background: none;
+  width: clamp(30px, 26%, 62px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.pet-cue::before,
+.pet-cue::after {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #4ab8ff,
+    0 0 9px #5dbbff,
+    inset 0 0 6px #65b9fa;
+}
+.pet-cue::after {
+  animation: invite 0.92s ease-out infinite;
+}
+.pet-cue:hover::before {
+  background: #eafaff3b;
+}
+.pet-star::before {
+  background: #5c44b2e6;
+  box-shadow: 0 0 6px #a07aff;
+}
+.pet-star span {
+  color: #ffeb9a;
+  font-size: clamp(15px, 12vw, 26px);
+  position: relative;
+  line-height: 1;
+}
+.pet-ball {
+  top: 50%;
+  left: 50%;
+  width: clamp(29px, 29%, 70px);
+  will-change: transform;
+}
+.pet-ball span {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 32% 23%, #fff 2%, #fff7 8%, transparent 22%),
+    radial-gradient(circle at 47% 33%, #ffed95, #ffb43c 56%, #e78224 82%);
+  border: 1.4px solid white;
+  box-shadow: 0 2px 5px #743f2b55;
+}
+.pet-ball span::before,
+.pet-ball span::after {
+  position: absolute;
+  content: '';
+  border-radius: 50%;
+  width: 82%;
+  height: 115%;
+  top: -25%;
+  left: -56%;
+  border: 2px solid #fff8eb;
+  transform: rotate(24deg);
+}
+.pet-ball span::after {
+  left: 66%;
+  top: 0;
+}
+.pet-score {
+  position: absolute;
+  right: 2%;
+  bottom: 1%;
+  background: #203659ef;
+  color: #fff2ac;
+  font: 600 clamp(10px, 8vw, 15px) / 1.5 system-ui;
+  letter-spacing: 0.04em;
+  border: 1px solid #fff9;
+  border-radius: 12px;
+  padding: 0 6px;
+}
+.pet-prize {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.pet-prize i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font: 700 clamp(10px, 9vw, 23px) / 1 system-ui;
+  text-shadow:
+    0 1px 1px #fff,
+    0 -1px 2px #fff;
+  color: #ffbe32;
+  animation: pet-burst 780ms ease-out var(--d) both;
+}
+.prize-heart i {
+  color: #ff6d99;
+  animation-delay: calc(0.31s + var(--d));
+}
+.pet-prize i:nth-child(1) {
+  --x: -30vw;
+  --y: -30vh;
+  --d: 0ms;
+}
+.pet-prize i:nth-child(2) {
+  --x: 28vw;
+  --y: -29vh;
+  --d: 70ms;
+}
+.pet-prize i:nth-child(3) {
+  --x: -36vw;
+  --y: -7vh;
+  --d: 120ms;
+}
+.pet-prize i:nth-child(4) {
+  --x: 34vw;
+  --y: -8vh;
+  --d: 40ms;
+}
+.pet-prize i:nth-child(5) {
+  --x: -17vw;
+  --y: -35vh;
+  --d: 190ms;
+}
+.pet-prize i:nth-child(6) {
+  --x: 15vw;
+  --y: -35vh;
+  --d: 160ms;
+}
+.pet-prize i:nth-child(7) {
+  --x: 0vw;
+  --y: -24vh;
+  --d: 285ms;
+}
+@keyframes pet-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.25);
+    opacity: 0;
+  }
+  24% {
+    opacity: 1;
+  }
+  67% {
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.25) rotate(12deg);
+    opacity: 0;
+  }
+}
+@keyframes invite {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.64);
+    opacity: 0;
+  }
+}
+@media (max-height: 450px) {
+  .pet-panel .pet-companion {
+    max-height: 30vh;
+    overflow: auto;
+  }
+}

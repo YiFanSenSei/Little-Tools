@@ -14,6 +14,9 @@
   translate: 0 11vw;
 }
 .pet-stage.has-portraits .pet-pose:has(.portrait[data-clip="walk"],canvas[data-frame="18"]) .wear { visibility: hidden; }
+.pet-stage.is-eco *{animation:none!important;transition:none!important}
+.pet-stage .pet-pose:has(.portrait[data-clip="perch"]) .wear {visibility:hidden}
+.pet-stage .pet-pose:has(.portrait[data-clip="sit"]) .wear {translate:0 3vw}
 .pet-gallery:has(.portrait) {
   grid-template-columns: repeat(6,minmax(0,1fr));
   gap: 7px;
@@ -59,15 +62,10 @@
 @media (prefers-reduced-motion: no-preference) {
   .pet-stage.has-motion .portrait[data-clip="idle"] { animation: portrait-drift 4.6s ease-in-out infinite; }
   .pet-stage.has-motion .portrait[data-clip="sleep"] { animation: portrait-drift 3.1s ease-in-out infinite; }
-  .pet-stage.has-motion .portrait[data-clip="drag"] { animation: portrait-swing .7s ease-in-out infinite; transform-origin: 50% 15%; }
-  .pet-stage.has-motion .portrait[data-clip="dance"] { animation: portrait-dance .695s ease-in-out 2; }
-  .pet-stage.has-motion .portrait[data-clip="walk"] { animation: portrait-step .227s ease-in-out infinite; }
-  .pet-stage.has-motion .portrait[data-clip="leap"] { animation: portrait-hop .823s linear 2; }
-  .pet-stage.has-motion .portrait:is([data-clip="float"],[data-clip="signature"][data-preset="gpt"]) { animation: portrait-rise 1.42s ease-in-out; }
 }
 @keyframes portrait-drift { 50% { translate: 0 -1.4%; } }
-@keyframes portrait-swing { 0%,100% { rotate: -4deg; } 50% { rotate: 4deg; } }
-@keyframes portrait-dance { 28%,73% { translate: 0 -3.9%; } 49% { translate: 0 -1%; } }
-@keyframes portrait-step { 50% { translate: 0 -1.6%; } }
-@keyframes portrait-hop { 15%,74% { translate: 0 0; } 29% { translate: 0 -4.7%; } 42% { translate: 0 -6%; } 54% { translate: 0 -5%; } }
-@keyframes portrait-rise { 40%, 64% { translate: 0 -4.5%; } }
+.pet-kinetic { position:relative; width:100%; height:100%; transform-origin:50% 89%; pointer-events:none; }
+.pet-kinetic[data-motion="drag"] { transform-origin:50% 19%; }
+@media (prefers-reduced-motion:reduce) {
+  .pet-stage *, .friend10 * { animation:none!important; transition:none!important }
+}

@@ -1,8 +1,18 @@
 [
   {
+    "path": "docs/companions.gif",
+    "sha256": "8082c68f1c39c862dd872ce4946e737bdf40ab15a7466d1e4ac36cc71017457f",
+    "bytes": 1915344
+  },
+  {
     "path": "docs/companions.png",
     "sha256": "63216a046ca07bb8709a9ba816fc4be1ff297b577a62b4252229f2ab3c9c6b9d",
     "bytes": 418379
+  },
+  {
+    "path": "docs/workflow.gif",
+    "sha256": "56f4b3e5b27e58dd91e742672c8bc9dc96af45567fe1a278ffb86af59d3cd6f7",
+    "bytes": 360696
   },
   {
     "path": "overlay/src/assets/pets/claude/dance.png",
@@ -10,9 +20,19 @@
     "bytes": 3438983
   },
   {
+    "path": "overlay/src/assets/pets/claude/desk.png",
+    "sha256": "24a5af64971d4890f8a4af997c7fcc0c53ca42d54a84b29be9fbd78f9c29fdba",
+    "bytes": 2141125
+  },
+  {
     "path": "overlay/src/assets/pets/claude/idle.png",
     "sha256": "5bc14a5f8c4406919b6086ab554b03762a0c223f3254343971fbdbb76bce2206",
     "bytes": 2193227
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/play.png",
+    "bytes": 2079685,
+    "sha256": "a9263c57e4593703a6444f4815ccb667e89a64751c0c90948f420c452cab8da4"
   },
   {
     "path": "overlay/src/assets/pets/claude/rest.png",
@@ -20,9 +40,29 @@
     "bytes": 2299259
   },
   {
+    "path": "overlay/src/assets/pets/claude/snow.png",
+    "sha256": "be214816d3f89979552694cf4e64fbe768b2d43f7bfe9efb8c699c4f0b2b64be",
+    "bytes": 2274218
+  },
+  {
     "path": "overlay/src/assets/pets/claude/special.png",
     "sha256": "4c909116d123f6f06480f7ba6522955d8f8e6706f6fd70593df2e3520c1c2665",
     "bytes": 2151488
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/stride.png",
+    "bytes": 2072947,
+    "sha256": "3aa9199933bfc96ed12885eec6a9b73d03cffed0fe4816d8857d3bb087e3740f"
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/winter-play.png",
+    "bytes": 2333774,
+    "sha256": "256b0d5dbf5c5bbbf30a7d1cafb38c55024a89f3271f0079c9d834717b0440db"
+  },
+  {
+    "path": "overlay/src/assets/pets/claude/winter-stride.png",
+    "bytes": 2152622,
+    "sha256": "b9f581f98790351ce902f8aef55258bb35a7cd02a60ea8e2a89af9c0f36040f3"
   },
   {
     "path": "overlay/src/assets/pets/crab/idle.gif",
@@ -75,9 +115,19 @@
     "bytes": 3172172
   },
   {
+    "path": "overlay/src/assets/pets/gemini/desk.png",
+    "sha256": "42906bcb9c3a635089987853f40aa500c2b3c4bc144591aa21991ed1efb6071b",
+    "bytes": 2298144
+  },
+  {
     "path": "overlay/src/assets/pets/gemini/idle.png",
     "sha256": "31ab7bace4f386c98a43f1820110d4481c9c59fb1e3683cf01284e89f0fe06fd",
     "bytes": 2418152
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/play.png",
+    "bytes": 2074107,
+    "sha256": "04c6bbe92a14e641cfd850ac4582ee697a2f66aafa80fa1801e85f2241495e3f"
   },
   {
     "path": "overlay/src/assets/pets/gemini/rest.png",
@@ -85,9 +135,29 @@
     "bytes": 2508828
   },
   {
+    "path": "overlay/src/assets/pets/gemini/snow.png",
+    "sha256": "c1ef5ba8f65eb479756fece1faf92f8f4c744aef252d5547a363e0438013b353",
+    "bytes": 2599421
+  },
+  {
     "path": "overlay/src/assets/pets/gemini/special.png",
     "sha256": "69396d9f042e8099ed39f1f8ea47d6a52bfc4d0008e0ac4c63150482ba319507",
     "bytes": 2782959
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/stride.png",
+    "bytes": 2058374,
+    "sha256": "aef22e7e8f13ebe07135aa83d19cb431af3fa96f4f3eb5b9284075c66866acf3"
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/winter-play.png",
+    "bytes": 2187999,
+    "sha256": "c4b561293c578892b38b8698958ceacda95ca9ed4aba16bce07e47d71fc56420"
+  },
+  {
+    "path": "overlay/src/assets/pets/gemini/winter-stride.png",
+    "bytes": 2284032,
+    "sha256": "d35e9c557ac681253ef88a4c2b220240b90e8c02a59974414e55b9d7cd83348d"
   },
   {
     "path": "overlay/src/assets/pets/gpt/dance.png",
@@ -95,9 +165,19 @@
     "bytes": 2572210
   },
   {
+    "path": "overlay/src/assets/pets/gpt/desk.png",
+    "sha256": "819b23f76c687df1a5fc62cbb6ce3a5a61f9f25a27f8ac3dd3e815d9dc3cb4d7",
+    "bytes": 2503345
+  },
+  {
     "path": "overlay/src/assets/pets/gpt/idle.png",
     "sha256": "92645827756dff55f164e69a8010661e5fe7a4174433d420f21491660302bd00",
     "bytes": 2783968
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/play.png",
+    "bytes": 2377557,
+    "sha256": "2f7a8f84733e4df5593f81eaace6e2dba6776846267a8216df9aa3143d7d09da"
   },
   {
     "path": "overlay/src/assets/pets/gpt/rest.png",
@@ -105,9 +185,29 @@
     "bytes": 2645616
   },
   {
+    "path": "overlay/src/assets/pets/gpt/snow.png",
+    "sha256": "a1a61a22e60768e7f20b1422979a9b1bf9df08255ab1c29cbc11db22d2985269",
+    "bytes": 2738959
+  },
+  {
     "path": "overlay/src/assets/pets/gpt/special.png",
     "sha256": "90fc27a0f3d2baa4b6ce0489bb37e89a834aa91320213a28a39c950e3b1c53fe",
     "bytes": 2578471
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/stride.png",
+    "bytes": 2303244,
+    "sha256": "bb79f9124fe5e89cc91be882627a8ce6b2212d0cbd25dfa509502348dbf0947b"
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/winter-play.png",
+    "bytes": 2692608,
+    "sha256": "0184dded5a66d54dca5c9a876d6cd80c75a786eaebde2fa8dff120a6cec20fb3"
+  },
+  {
+    "path": "overlay/src/assets/pets/gpt/winter-stride.png",
+    "bytes": 2536690,
+    "sha256": "582be77d1ea1a6f1aa6a28b27b02d8b83a479daa503ba0ca6a86182d367946b4"
   },
   {
     "path": "overlay/src/assets/pets/rubber-duck/idle.gif",

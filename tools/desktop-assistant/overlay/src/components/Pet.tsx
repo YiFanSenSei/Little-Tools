@@ -30,15 +30,17 @@ function useCharacter(key?: string, frame?: string) {
   }, [key, frame])
   return source
 }
-function usePet() {
+export function usePet() {
   const [state, setState] = useState<PetState | null>(null)
   useEffect(() => {
     let live = true
+    let received = false
     const off = window.electronAPI.onPetState(value => {
+      received = true
       if (live) setState(value)
     })
     void window.electronAPI.petGet().then(value => {
-      if (live) setState(value)
+      if (live && !received) setState(value)
     })
     return () => {
       live = false
@@ -52,47 +54,70 @@ function PetVisual({
   held,
   action,
   gaze,
+  live,
 }: {
-  state: PetState | null
+  state: PetState
   held: boolean
   action: string
   gaze: number
+  live: boolean
 }) {
-  let frame =
-    state?.motion === false
-      ? 'idle'
-      : held
-        ? 'drag'
-        : state?.life.sleeping || action === 'doze'
-          ? 'sleep'
-          : state?.phase === 'happy'
+  let frame = !live
+    ? 'idle'
+    : held
+      ? 'drag'
+      : state.life.sleeping || action === 'doze'
+        ? 'sleep'
+        : state.walking && state.frames?.includes('walk')
+          ? 'walk'
+          : state.phase === 'happy' && !state.life.until
             ? 'happy'
             : action
-  if (!state?.frames?.includes(frame)) frame = 'idle'
-  const character = useCharacter(state?.skinKey, state?.frames ? frame : undefined)
+  if (state.frames && !state.frames.includes(frame)) {
+    const fallback: Record<string, string> = {
+      highfive: 'wave',
+      clap: 'happy',
+      found: 'happy',
+      heart: 'pat',
+      toss: 'play',
+      caught: 'happy',
+      peek: 'sleep',
+      skip: 'play',
+    }
+    frame = state.frames.includes(fallback[frame]) ? fallback[frame] : 'idle'
+  }
+  const character = useCharacter(state.skinKey, state.frames ? frame : undefined)
+  const walking = state.frames?.includes('walk') || presetId(state.skinKey) ? state.walking : 0
   return (
     <PetArtwork
-      skinKey={state?.skinKey}
+      skinKey={state.skinKey}
       customSrc={character}
       view={{
         held,
         action,
         gaze,
-        serial: state?.life?.serial,
-        phase: state?.phase,
-        sleeping: state?.life?.sleeping,
-        motion: state?.motion,
-        walking: state?.walking,
+        serial: state.life.serial,
+        phase: state.life.until ? 'idle' : state.phase,
+        sleeping: state.life.sleeping,
+        motion: live,
+        pose: state.pose,
+        clothes: state.clothes,
+        expression: state.habits?.expression,
+        eco: state.eco,
+        walking,
       }}
     />
   )
 }
 export function Pet() {
   const state = usePet()
+  if (!state) return null
   return (
     <PetSprite
       state={state}
-      renderArt={(held, action, gaze) => <PetVisual state={state} held={held} action={action} gaze={gaze} />}
+      renderArt={(held, action, gaze, live) => (
+        <PetVisual state={state} held={held} action={action} gaze={gaze} live={live} />
+      )}
     />
   )
 }
@@ -205,7 +230,8 @@ export function PetPanel() {
         {pet?.panelMode === 'settings' ? (
           <div className="pet-settings">
             <div className="gallery-title">
-              <h2>选择陪你的桌宠</h2><small>桌面助手 {pet.version}</small>
+              <h2>选择陪你的桌宠</h2>
+              <small>桌面助手 {pet.version}</small>
             </div>
             <PetGallery
               selected={pet.skinKey}
@@ -213,7 +239,9 @@ export function PetPanel() {
               onSelect={id => void act(() => window.electronAPI.petPresetSelect(id), '基础形象已切换')}
             />
             <p className="pet-hint">
-              {PET_PRESETS.some(p => p.kind === 'portrait') && '选中 Q 版角色可预览专属动作，在上方可以重播。'}单击摸头，三击跳舞，长按拥抱。
+              {PET_PRESETS.some(p => p.kind === 'portrait') &&
+                '选中 Q 版角色可预览专属动作，在上方可以重播。'}
+              单击摸头，三击跳舞，长按拥抱。
             </p>
             <div className="pet-skin-editor">
               <div className="pet-skin-preview">
